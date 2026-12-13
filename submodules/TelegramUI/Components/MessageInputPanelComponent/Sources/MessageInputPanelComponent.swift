@@ -3170,8 +3170,12 @@ public final class MessageInputPanelComponent: Component {
                 }
             }
             
-            // GHOST: the formatting toolbar above the composer, its subview over the top edge (GGInputBarHooks.formattingToolbar, SG-F11)
-            ggUpdateFormattingToolbar(GGFormattingToolbarRequest(hostView: self, panelFrame: CGRect(origin: CGPoint(), size: size), isFocused: (self.textField.view as? TextFieldComponent.View)?.hasFirstResponder() ?? false, theme: component.theme, transition: .immediate))
+            // GHOST: the formatting toolbar above the composer, its subview over the top edge (GGInputBarHooks.formattingToolbar, SG-F11).
+            // An empty story reply shows the story's reaction picker in that same place (StoryItemSetContainerComponent), and the
+            // toolbar's touches would win over it; with no text there is nothing to format, so the toolbar waits for the first character.
+            let ggIsFocused = (self.textField.view as? TextFieldComponent.View)?.hasFirstResponder() ?? false
+            let ggCoversStoryReactions = component.style == .story && !self.textFieldExternalState.hasText
+            ggUpdateFormattingToolbar(GGFormattingToolbarRequest(hostView: self, panelFrame: CGRect(origin: CGPoint(), size: size), isFocused: ggIsFocused && !ggCoversStoryReactions, theme: component.theme, transition: .immediate))
             
             return size
         }
