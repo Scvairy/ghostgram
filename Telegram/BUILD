@@ -1922,6 +1922,7 @@ plist_fragment(
         <string>INSendMessageIntent</string>
         <string>INStartCallIntent</string>
         <string>RemindAboutChatIntent</string>
+        <string>me.scvairy.Timgram.chat</string> <!-- GHOST: Handoff of the open chat with Timgram for Mac (GGHandoffActivity) -->
     </array>
     <key>UIAppFonts</key>
     <array>

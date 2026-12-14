@@ -2881,6 +2881,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     @discardableResult func handleUserActivity(_ userActivity: NSUserActivity) -> Bool {
+        if ggHandleHandoffActivity(userActivity, sharedContext: self.sharedContextPromise.get(), open: { [weak self] accountId, peerId in self?.openChatWhenReady(accountId: accountId, peerId: peerId, threadId: nil, storyId: nil, openAppIfAny: true) }) { return true } // GHOST: a chat handed off from Timgram for Mac (GGHandoffActivity)
         if #available(iOS 10.0, *) {
             var startCallContacts: [INPerson]?
             var isVideo = false
