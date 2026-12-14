@@ -16,5 +16,6 @@ public enum GGExtrasModule {
         GGExtrasAutolock.register()
         GGExtrasRoutes.register()
         GGExtrasMigrations.register()
+        GGExtrasHandoff.register()
     }
 }
