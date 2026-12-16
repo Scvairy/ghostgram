@@ -1346,7 +1346,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
             let initialSearchLocation: ChatHistoryInitialSearchLocation
             switch messageSubject {
             case let .id(id):
-                initialSearchLocation = .id(id)
+                initialSearchLocation = ggHandoffSearchLocation(id) ?? .id(id) // GHOST: a chat handed off at a message loads around its date (ggHandoffSearchLocation)
             case let .timestamp(timestamp):
                 if let peerId = self.chatLocation.peerId {
                     initialSearchLocation = .index(MessageIndex(id: MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: 1), timestamp: timestamp))
