@@ -1353,11 +1353,12 @@ public class Account {
     public let hiddenStorySubscriptionsContext: StorySubscriptionsContext?
     
     public init(accountManager: AccountManager<TelegramAccountManagerTypes>, id: AccountRecordId, basePath: String, testingEnvironment: Bool, postbox: Postbox, network: Network, networkArguments: NetworkInitializationArguments, peerId: PeerId, auxiliaryMethods: AccountAuxiliaryMethods, supplementary: Bool, isSupportUser: Bool, useLeanSyncCore: Bool = false) {
-        // GHOST: load the account's Ghostgram settings before its managers start (GGAccountHooks.accountWillStart)
-        ggAccountWillStart(id: id, basePath: basePath, peerId: peerId, supplementary: supplementary, postbox: postbox, network: network)
         self.accountManager = accountManager
         self.id = id
         self.basePath = basePath
+        // GHOST: load the account's Ghostgram settings before its managers start (GGAccountHooks.accountWillStart); kept
+        // below the first assignments so Telegram-macOS's telegram-ios patch, which rewrites the init signature, applies.
+        ggAccountWillStart(id: id, basePath: basePath, peerId: peerId, supplementary: supplementary, postbox: postbox, network: network)
         self.testingEnvironment = testingEnvironment
         self.postbox = postbox
         self.network = network
