@@ -19,6 +19,9 @@ import GGHooks
 /// that is already on the device, and the system's own AirPlay button does the rest.
 enum GGGalleryTweaks {
     static func register() {
+        GGGalleryHooks.animatedPlayerControls.register({ _ in
+            return GGCallsMediaSettings.gifControls.value
+        })
         GGGalleryHooks.menuItems.register({ menuContext in
             guard let message = menuContext.message else {
                 return []
@@ -34,6 +37,9 @@ enum GGGalleryTweaks {
                 }
             }
             return []
+        })
+        GGGalleryHooks.classicPlayerControls.register({ _ in
+            return GGCallsMediaSettings.classicPlayer.value
         })
     }
 

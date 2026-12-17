@@ -5853,6 +5853,16 @@ public enum GGStrings {
                 return GGLocalization.shared.string("extras.menu.chatListMenuHeader")
             }
 
+            /// Sync Recents via iCloud
+            public static var cloudRecents: Swift.String {
+                return GGLocalization.shared.string("extras.menu.cloudRecents")
+            }
+
+            /// Also share recent emoji and sticker IDs with Timgram for Mac for each account. Telegram still syncs sent items when off.
+            public static var cloudRecentsInfo: Swift.String {
+                return GGLocalization.shared.string("extras.menu.cloudRecentsInfo")
+            }
+
             /// “Discussion” on channels with messages
             public static var discussionButton: Swift.String {
                 return GGLocalization.shared.string("extras.menu.discussionButton")
@@ -6609,9 +6619,29 @@ public enum GGStrings {
                 return GGLocalization.shared.string("gallery.menu.airPlayInfo")
             }
 
+            /// Classic video controls
+            public static var classicPlayer: Swift.String {
+                return GGLocalization.shared.string("gallery.menu.classicPlayer")
+            }
+
+            /// Play / pause beside the progress bar instead of large buttons in the middle
+            public static var classicPlayerInfo: Swift.String {
+                return GGLocalization.shared.string("gallery.menu.classicPlayerInfo")
+            }
+
             /// “Copy Photo” item
             public static var copyPhoto: Swift.String {
                 return GGLocalization.shared.string("gallery.menu.copyPhoto")
+            }
+
+            /// Player controls for GIFs
+            public static var gifControls: Swift.String {
+                return GGLocalization.shared.string("gallery.menu.gifControls")
+            }
+
+            /// Scrubber and play / pause in the viewer; GIFs keep looping
+            public static var gifControlsInfo: Swift.String {
+                return GGLocalization.shared.string("gallery.menu.gifControlsInfo")
             }
         }
     }

@@ -80,6 +80,10 @@ enum GGCallsMediaSettings {
     /// On by default: Swiftgram adds both items always (W6-SGD, owner's decision 2026-10-29).
     static let copyPhotoItem = GGSetting<Bool>("gallery.copyPhoto", default: true)
     static let airPlayItem = GGSetting<Bool>("gallery.airPlay", default: true)
+    /// Gallery videos: play / pause at the leading end of the scrubber instead of the large centre buttons.
+    static let classicPlayer = GGSetting<Bool>("gallery.classicPlayer", default: false)
+    /// GIFs get the video player's scrubber and play / pause in the viewer; they keep looping.
+    static let gifControls = GGSetting<Bool>("gallery.gifControls", default: true)
 
     // MARK: Subtitles
 
@@ -111,6 +115,8 @@ enum GGCallsMediaSettings {
 
         let _ = GGCallsMediaSettings.copyPhotoItem
         let _ = GGCallsMediaSettings.airPlayItem
+        let _ = GGCallsMediaSettings.classicPlayer
+        let _ = GGCallsMediaSettings.gifControls
 
         let _ = GGCallsMediaSettings.subtitles
         let _ = GGCallsMediaSettings.subtitlesTranslate

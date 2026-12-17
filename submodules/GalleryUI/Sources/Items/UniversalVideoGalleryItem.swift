@@ -1283,6 +1283,16 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
         if !self.controlsVisibility() || hideControls {
             playbackControlsIsVisible = false
         }
+        if let item = self.item, GGGalleryHooks.usesClassicPlayerControls(context: item.context) { // GHOST: classic player controls move play / pause to the scrubber
+            if case let .playback(paused, _) = self.footerContentNode.content {
+                self.scrubberView?.ggSetPlayback(isPlaying: !paused)
+            } else {
+                self.scrubberView?.ggSetPlayback(isPlaying: nil)
+            }
+            playbackControlsIsVisible = false
+        } else {
+            self.scrubberView?.ggSetPlayback(isPlaying: nil)
+        }
         
         let playbackControlsSize = self.playbackControls.update(
             transition: ComponentTransition(transition),
@@ -1397,6 +1407,11 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
             scrubberView.accessibilityValueFormat = { position, duration in
                 return accessibilityStrings.Items_NOfM(position, duration).string
             }
+            scrubberView.ggPlaybackButton.playLabel = accessibilityStrings.VoiceOver_Media_PlaybackPlay // GHOST: classic player controls (GGGalleryHooks.classicPlayerControls)
+            scrubberView.ggPlaybackButton.pauseLabel = accessibilityStrings.VoiceOver_Media_PlaybackPause
+            scrubberView.ggPlaybackButton.pressed = { [weak self] in
+                self?.footerContentNode.playbackControlPressed()
+            }
             scrubberView.seek = { [weak self] timecode in
                 self?.videoNode?.seek(timecode)
             }
@@ -1407,7 +1422,11 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                 
                 strongSelf.isInteractingPromise.set(timecode != nil)
                 
-                if let videoFramePreview = strongSelf.videoFramePreview {
+                if let content = strongSelf.item?.content as? NativeVideoContent, content.fileReference.media.isAnimated { // GHOST: GIFs show the scrubbed frame in place instead of a preview thumbnail
+                    if let timecode = timecode {
+                        strongSelf.videoNode?.seek(timecode)
+                    }
+                } else if let videoFramePreview = strongSelf.videoFramePreview {
                     if let timecode = timecode {
                         if !strongSelf.scrubbingFrames {
                             strongSelf.scrubbingFrames = true
@@ -1532,7 +1551,8 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                 videoNode.removeFromSupernode()
             }
             
-            if isAnimated || disablePlayerControls {
+            let ggHidesAnimatedControls = !GGGalleryHooks.showsAnimatedPlayerControls(context: item.context) // GHOST: GIFs may keep the player controls (GGGalleryHooks.animatedPlayerControls)
+            if (isAnimated && ggHidesAnimatedControls) || disablePlayerControls { // GHOST: the same policy
                 self.footerContentNode.scrubberView = nil
             }
             
@@ -1870,7 +1890,7 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                     }
                     
                     let footerContent: ChatItemGalleryFooterContent
-                    if isAnimated || disablePlayerControls {
+                    if (isAnimated && ggHidesAnimatedControls) || disablePlayerControls { // GHOST: GIFs may keep the playback footer (GGGalleryHooks.animatedPlayerControls)
                         footerContent = .info
                     } else if isPaused && !strongSelf.ignorePauseStatus && strongSelf.isCentral == true {
                         if hasStarted || strongSelf.didPause {
