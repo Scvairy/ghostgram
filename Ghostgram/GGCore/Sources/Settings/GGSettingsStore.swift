@@ -206,8 +206,8 @@ public final class GGSettingsStore {
 
     /// All registered settings without `.noExport`, plus the account settings of `accounts`.
     /// `{"format": "ghostgram.settings", "version": 1, "global": {...}, "appGroup": {...},
-    ///   "accounts": {"<account id>": {...}}}`
-    public func exportData(accounts: [GGAccountID]) -> Data {
+    ///   "accounts": {"<account id>": {...}}, "telegram": { ...optional native switches... }}`
+    public func exportData(accounts: [GGAccountID], telegram: [String: Bool] = [:]) -> Data {
         let (descriptors, registered) = self.lock.withLock { () -> ([GGAnySettingDescriptor], Set<GGAccountID>) in
             return (self.descriptors, Set(self.accountFiles.keys))
         }
@@ -231,13 +231,16 @@ public final class GGSettingsStore {
             }
             accountSections[account.stringValue] = GGSettingCodec.object(values)
         }
-        let root: [String: Data] = [
+        var root: [String: Data] = [
             "format": Data("\"\(GGSettingsStore.exportFormat)\"".utf8),
             "version": Data("\(GGSettingsStore.exportVersion)".utf8),
             "global": GGSettingCodec.object(global),
             "appGroup": GGSettingCodec.object(shared),
             "accounts": GGSettingCodec.object(accountSections)
         ]
+        if !telegram.isEmpty {
+            root["telegram"] = GGSettingCodec.object(telegram.mapValues { Data(($0 ? "true" : "false").utf8) })
+        }
         return GGSettingCodec.object(root)
     }
 
@@ -323,8 +326,18 @@ public final class GGSettingsStore {
             consider(values, kind: .account, account: account)
         }
 
+        var telegram: [String: Bool] = [:]
+        for (key, fragment) in GGSettingCodec.fragments(ofObject: object["telegram"]) ?? [:] {
+            if let value = GGSettingCodec.decode(Bool.self, from: fragment) {
+                telegram[key] = value
+            } else {
+                skippedKeys.insert("telegram." + key)
+            }
+        }
+
         return GGSettingsImportDiff(
             changes: changes,
+            telegram: telegram,
             unknownKeys: unknownKeys.sorted(),
             skippedKeys: skippedKeys.sorted(),
             unmatchedAccounts: unmatchedAccounts
@@ -969,6 +982,8 @@ public struct GGSettingsImportChange {
 
 public struct GGSettingsImportDiff {
     public let changes: [GGSettingsImportChange]
+    /// The UI compares these with the live account manager before presenting changes.
+    public let telegram: [String: Bool]
     /// Keys of the file no setting here declares (a newer version, a removed feature).
     public let unknownKeys: [String]
     /// Keys that exist here but are not taken: secrets (`.noExport`), a wrong type or scope.

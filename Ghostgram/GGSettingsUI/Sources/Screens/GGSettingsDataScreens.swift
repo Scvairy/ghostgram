@@ -151,8 +151,14 @@ private func ggLanguageOptions() -> [GGMenuChoiceOption] {
 /// The export goes to a temporary file that is removed when the share sheet closes; the file is
 /// written off the main thread.
 private func ggExportSettings(menuContext: GGMenuContext) {
+    let _ = (GGTelegramSwitch.snapshot(menuContext.context) |> deliverOnMainQueue).start(next: { values in
+        ggShareSettings(menuContext: menuContext, telegram: values)
+    })
+}
+
+private func ggShareSettings(menuContext: GGMenuContext, telegram: [String: Bool]) {
     let store = GGSettingsStore.shared
-    let data = store.exportData(accounts: store.registeredAccounts)
+    let data = store.exportData(accounts: store.registeredAccounts, telegram: telegram)
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd"
@@ -244,11 +250,17 @@ private func ggPreviewImport(data: Data?, menuContext: GGMenuContext) {
         menuContext.presentToast(GGSettingsImportError.invalidFormat.localizedText)
         return
     }
-    if diff.isEmpty {
-        menuContext.presentToast(GGStrings.Menu.Settings.importNoChanges)
-        return
-    }
-    menuContext.push(ggMakeImportDiffController(diff: diff, menuContext: menuContext))
+    let _ = (GGTelegramSwitch.snapshot(menuContext.context) |> deliverOnMainQueue).start(next: { current in
+        let native = GGTelegramSwitch.allCases.compactMap { key -> GGTelegramSwitch.Change? in
+            guard let value = diff.telegram[key.rawValue], current[key.rawValue] != value else { return nil }
+            return .init(key: key, value: value)
+        }
+        if diff.isEmpty && native.isEmpty {
+            menuContext.presentToast(GGStrings.Menu.Settings.importNoChanges)
+            return
+        }
+        menuContext.push(ggMakeImportDiffController(diff: diff, native: native, menuContext: menuContext))
+    })
 }
 
 /// Compact JSON of a value → what a person reads.
@@ -322,19 +334,21 @@ private enum GGImportDiffEntry: ItemListNodeEntry {
     }
 }
 
-private func ggMakeImportDiffController(diff: GGSettingsImportDiff, menuContext: GGMenuContext) -> ViewController {
+private func ggMakeImportDiffController(diff: GGSettingsImportDiff, native: [GGTelegramSwitch.Change], menuContext: GGMenuContext) -> ViewController {
     let context = menuContext.context
     var dismissImpl: (() -> Void)?
     let apply: () -> Void = {
         GGSettingsStore.shared.applyImport(diff)
-        dismissImpl?()
-        menuContext.presentToast(GGStrings.Menu.Settings.importDone)
+        let _ = (GGTelegramSwitch.apply(native, context: context) |> deliverOnMainQueue).start(completed: {
+            dismissImpl?()
+            menuContext.presentToast(GGStrings.Menu.Settings.importDone)
+        })
     }
 
     let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, GGLocalization.shared.languageCodeSignal)
     |> map { presentationData, _ -> (ItemListControllerState, (ItemListNodeState, () -> Void)) in
         let storage = GGMenuStorage.shared
-        var entries: [GGImportDiffEntry] = [.changesHeader(GGStrings.Menu.Settings.importChanges(count: diff.changes.count))]
+        var entries: [GGImportDiffEntry] = [.changesHeader(GGStrings.Menu.Settings.importChanges(count: diff.changes.count + native.count))]
         for (index, change) in diff.changes.enumerated() {
             var title = change.key
             if let row = storage.row(forSettingKey: change.key) {
@@ -352,6 +366,11 @@ private func ggMakeImportDiffController(diff: GGSettingsImportDiff, menuContext:
                 scope = nil
             }
             entries.append(.change(index: index, title: title, detail: "\(ggImportValueText(change.oldValue)) → \(ggImportValueText(change.newValue))", scope: scope))
+        }
+        for (index, change) in native.enumerated() {
+            let old = ggImportValueText(String(!change.value))
+            let new = ggImportValueText(String(change.value))
+            entries.append(.change(index: diff.changes.count + index, title: change.key.title(presentationData.strings), detail: "\(old) → \(new)", scope: "Telegram"))
         }
         var notes: [String] = []
         if !diff.skippedKeys.isEmpty {

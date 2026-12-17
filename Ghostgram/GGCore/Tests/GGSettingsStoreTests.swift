@@ -315,6 +315,19 @@ final class GGSettingsStoreTests: XCTestCase {
 
     // MARK: - Export / import / reset
 
+    func testTelegramSwitchesRoundTripAndOlderBackups() throws {
+        let store = GGSettingsStore.shared
+        let switches = ["includeChannels": false, "countMessages": true]
+        let data = store.exportData(accounts: [], telegram: switches)
+        XCTAssertEqual(try store.importPreview(data).telegram, switches)
+        XCTAssertTrue(try store.importPreview(store.exportData(accounts: [])).telegram.isEmpty)
+
+        let mixed = Data(#"{"format":"ghostgram.settings","version":1,"telegram":{"countMessages":1,"includeChannels":false}}"#.utf8)
+        let preview = try store.importPreview(mixed)
+        XCTAssertEqual(preview.telegram, ["includeChannels": false])
+        XCTAssertTrue(preview.skippedKeys.contains("telegram.countMessages"))
+    }
+
     func testExportSkipsSecretsAndImportRestores() {
         let account = GGAccountID(rawValue: 9)
         GGSettingsStore.shared.registerAccount(account, basePath: self.directory.makeDirectory("acc9"))
