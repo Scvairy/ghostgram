@@ -56,6 +56,8 @@
   "extras.menu.messageToolsHeader": "القائمة والتحديد",
   "extras.menu.moreBrowsers": "متصفحات إضافية",
   "extras.menu.moreBrowsersInfo": "«Safari داخل التطبيق» و«متصفح النظام» في إعدادات متصفح Telegram",
+  "extras.menu.cloudRecents": "مزامنة العناصر الأخيرة عبر iCloud",
+  "extras.menu.cloudRecentsInfo": "مشاركة الرموز التعبيرية ومعرّفات الملصقات الأخيرة مع Timgram على Mac لكل حساب على حدة. تستمر مزامنة العناصر المرسلة عبر Telegram عند إيقاف الخيار.",
   "extras.menu.noRecordTooltip": "دون تلميح التسجيل",
   "extras.menu.noRecordTooltipInfo": "الضغط على الميكروفون أو الكاميرا لا يُظهر «اضغط مطوّلًا للتسجيل»",
   "extras.menu.qrLoginAlways": "تسجيل الدخول بـ QR دائمًا",

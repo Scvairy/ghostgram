@@ -553,6 +553,12 @@ icloud_fragment = "" if not telegram_enable_icloud else """
     telegram_icloud_environment="Production" if telegram_aps_environment == "production" else "Development"
 )
 
+# GHOST: Timgram shares only its recents key-value store with the Mac app.
+if_timgram_kvs = """
+<key>com.apple.developer.ubiquity-kvstore-identifier</key>
+<string>{}.{}</string>
+""".format(telegram_team_id, telegram_bundle_id) if telegram_bundle_id == "me.scvairy.Timgram" and not telegram_enable_icloud else ""
+
 associated_domains_fragment = "" if telegram_bundle_id not in official_bundle_ids else """
 <key>com.apple.developer.associated-domains</key>
 <array>
@@ -590,7 +596,7 @@ official_communication_notifications_fragment = """
 <key>com.apple.developer.usernotifications.communication</key>
 <true/>
 """
-communication_notifications_fragment = official_communication_notifications_fragment if (telegram_bundle_id in official_bundle_ids or telegram_bundle_id == "org.ghostgram.app") else "" # GHOST: Ghostgram's profiles carry the entitlement
+communication_notifications_fragment = official_communication_notifications_fragment if (telegram_bundle_id in official_bundle_ids or telegram_bundle_id in ["org.ghostgram.app", "me.scvairy.Timgram"]) else "" # GHOST: Ghostgram's profiles carry the entitlement (local: so does me.scvairy.Timgram's)
 
 official_notification_filtering_fragment = """
 <key>com.apple.developer.usernotifications.filtering</key>
@@ -621,6 +627,7 @@ plist_fragment(
         siri_fragment,
         associated_domains_fragment,
         icloud_fragment,
+        if_timgram_kvs,  # GHOST: shared recents
         apple_pay_merchants_fragment,
         unrestricted_voip_fragment,
         carplay_fragment,
@@ -1313,6 +1320,7 @@ swift_library(
 
 ios_extension(
     name = "NotificationContentExtension",
+    entitlements = ":ShareExtensionEntitlements.entitlements" if telegram_bundle_id == "me.scvairy.Timgram" else None,
     bundle_id = "{telegram_bundle_id}.NotificationContent".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -1452,6 +1460,7 @@ genrule(
 
 ios_extension(
     name = "WidgetExtension",
+    entitlements = ":ShareExtensionEntitlements.entitlements" if telegram_bundle_id == "me.scvairy.Timgram" else None,
     bundle_id = "{telegram_bundle_id}.Widget".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -1634,6 +1643,7 @@ ios_unit_test(
 
 ios_extension(
     name = "IntentsExtension",
+    entitlements = ":ShareExtensionEntitlements.entitlements" if telegram_bundle_id == "me.scvairy.Timgram" else None,
     bundle_id = "{telegram_bundle_id}.SiriIntents".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -1729,6 +1739,7 @@ swift_library(
 
 ios_extension(
     name = "BroadcastUploadExtension",
+    entitlements = ":ShareExtensionEntitlements.entitlements" if telegram_bundle_id == "me.scvairy.Timgram" else None,
     bundle_id = "{telegram_bundle_id}.BroadcastUpload".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -1790,6 +1801,7 @@ plist_fragment(
 
 ios_extension(
     name = "NotificationServiceExtension" + notificationServiceExtensionVersion,
+    entitlements = ":ShareExtensionEntitlements.entitlements" if telegram_bundle_id == "me.scvairy.Timgram" else None,
     bundle_id = "{telegram_bundle_id}.NotificationService".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -2097,8 +2109,8 @@ apple_prebuilt_watchos_application(
 widget_runtime_extension(
     name = "WidgetRuntimeExtension",
     host_bundle_id = telegram_bundle_id,
-    host_executable = "Telegram",
-    display_name = "Telegram",
+    host_executable = "Ghostgram",
+    display_name = "Ghostgram",
     version_infoplists = [":VersionInfoPlist", ":BuildNumberInfoPlist"],
     # The runtime comes from its framework, as the app's does: only the entry point is the extension's own.
     frameworks = [":WidgetRuntimeFramework"],

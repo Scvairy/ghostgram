@@ -17,5 +17,6 @@ public enum GGExtrasModule {
         GGExtrasRoutes.register()
         GGExtrasMigrations.register()
         GGExtrasHandoff.register()
+        GGCloudRecents.register()
     }
 }

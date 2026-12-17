@@ -59,6 +59,9 @@ enum GGExtrasMenu {
 
         // «Отправка» › «Ввод».
         GGMenuRegistry.register(toggle("extras.mentionChain", section: GGExtrasMenu.sendingInputSection, order: 9000, setting: GGExtrasSettings.mentionChain, title: { GGStrings.Extras.Menu.mentionChain }, subtitle: { GGStrings.Extras.Menu.mentionChainInfo }))
+        if Bundle.main.bundleIdentifier == "me.scvairy.Timgram" {
+            GGMenuRegistry.register(toggle("extras.cloudRecents", section: GGExtrasMenu.sendingInputSection, order: 9200, setting: GGExtrasSettings.cloudRecents, title: { GGStrings.Extras.Menu.cloudRecents }, subtitle: { GGStrings.Extras.Menu.cloudRecentsInfo }))
+        }
         GGMenuRegistry.register(toggle("extras.noRecordTooltip", section: GGExtrasMenu.sendingInputSection, order: 9100, setting: GGExtrasSettings.noRecordTooltip, title: { GGStrings.Extras.Menu.noRecordTooltip }, subtitle: { GGStrings.Extras.Menu.noRecordTooltipInfo }))
 
         // «Меню и жесты» › «Ссылки и «Поделиться»».
