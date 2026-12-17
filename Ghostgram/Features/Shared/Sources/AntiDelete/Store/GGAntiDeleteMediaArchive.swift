@@ -105,7 +105,7 @@ public enum GGAntiDeleteMediaArchive {
             for message in messages {
                 for item in GGAntiDeleteMediaArchive.resources(of: message) {
                     let destination = GGAntiDeleteMediaArchive.archivedPath(basePath: basePath, messageId: message.id, resourceId: item.resource.id)
-                    if let path = postbox.mediaBox.completedResourcePath(id: item.resource.id) {
+                    if let path = postbox.mediaBox.completedResourceStoragePath(id: item.resource.id) {
                         GGAntiDeleteMediaArchive.link(from: path, to: destination)
                         continue
                     }
@@ -114,7 +114,7 @@ public enum GGAntiDeleteMediaArchive {
                     let _ = (fetchedMediaResource(mediaBox: postbox.mediaBox, userLocation: .peer(peerId), userContentType: item.contentType, reference: reference)
                     |> deliverOn(GGAntiDeleteAccounts.shared.queue)).start(error: { _ in
                     }, completed: {
-                        if let path = postbox.mediaBox.completedResourcePath(id: item.resource.id) {
+                        if let path = postbox.mediaBox.completedResourceStoragePath(id: item.resource.id) {
                             GGAntiDeleteMediaArchive.link(from: path, to: destination)
                         }
                     })
@@ -144,12 +144,12 @@ public enum GGAntiDeleteMediaArchive {
             for message in messages {
                 var didRestore = false
                 for item in GGAntiDeleteMediaArchive.resources(of: message) {
-                    if postbox.mediaBox.completedResourcePath(id: item.resource.id) != nil {
+                    if postbox.mediaBox.completedResourceStoragePath(id: item.resource.id) != nil {
                         continue
                     }
                     let archived = GGAntiDeleteMediaArchive.archivedPath(basePath: basePath, messageId: message.id, resourceId: item.resource.id)
                     if FileManager.default.fileExists(atPath: archived) {
-                        GGAntiDeleteMediaArchive.link(from: archived, to: postbox.mediaBox.resourcePath(item.resource))
+                        GGAntiDeleteMediaArchive.link(from: archived, to: postbox.mediaBox.resourceStoragePath(item.resource))
                         didRestore = true
                     }
                 }
