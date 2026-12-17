@@ -12,6 +12,8 @@ import UserNotifications
 /// Notification Center: by the extension right after it is delivered, at the next push, and when the
 /// app becomes active (what the extension did not live to remove). The thread name is the old
 /// client's, so its leftovers go too. Always on, no setting.
+// GHOST: UNNotificationContent needs macOS 10.14 (Telegram-macOS deploys to 10.13); iOS is unaffected.
+@available(macOS 10.14, *)
 public enum GGEmptyNotifications {
     public static let threadIdentifier = "empty-notification"
 
@@ -39,7 +41,7 @@ public enum GGEmptyNotifications {
         content.title = " "
         content.threadIdentifier = GGEmptyNotifications.threadIdentifier
         content.badge = badge
-        if #available(iOS 15.0, *) {
+        if #available(iOS 15.0, macOS 12.0, *) {
             content.interruptionLevel = .passive
             content.relevanceScore = 0.0
         }

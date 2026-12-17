@@ -50,7 +50,8 @@ public final class GGSystemVPNMonitor {
     private let queue = DispatchQueue(label: "org.ghostgram.network.vpn", qos: .utility)
     private var lock = os_unfair_lock()
     private var vpnActive = false
-    private var monitor: NWPathMonitor?
+    // GHOST: AnyObject, as NWPathMonitor needs macOS 10.14 and Telegram-macOS deploys to 10.13.
+    private var monitor: AnyObject?
     private var settingDisposable: Disposable?
 
     private init() {
@@ -131,6 +132,10 @@ public final class GGSystemVPNMonitor {
         if self.monitor != nil {
             return
         }
+        // Older Macs keep the answer decided at start.
+        guard #available(macOS 10.14, *) else {
+            return
+        }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] _ in
             guard let self else {
@@ -143,7 +148,9 @@ public final class GGSystemVPNMonitor {
     }
 
     private func stopMonitor() {
-        self.monitor?.cancel()
+        if #available(macOS 10.14, *) {
+            (self.monitor as? NWPathMonitor)?.cancel()
+        }
         self.monitor = nil
     }
 
