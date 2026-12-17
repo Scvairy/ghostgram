@@ -196,6 +196,8 @@ public final class GGNetwork {
         }
     }
 
+    // GHOST: Telegram-macOS deploys to 10.13; P256's DER form needs macOS 11 (iOS 14, below the iOS target).
+    @available(macOS 11.0, *)
     static func publicKey(from data: Data) -> P256.Signing.PublicKey? {
         if let key = try? P256.Signing.PublicKey(rawRepresentation: data) {
             return key
@@ -211,6 +213,10 @@ public final class GGNetwork {
 
     /// True when `signatureBase64` is a valid signature of `body` by any of `keys`.
     static func isValidSignature(body: Data, signatureBase64: String?, keys: [Data]) -> Bool {
+        // Older Macs can't check the signature, so they reject the response like a bad signature.
+        guard #available(macOS 11.0, *) else {
+            return false
+        }
         guard let signatureBase64 = signatureBase64, let signatureData = Data(base64Encoded: signatureBase64.trimmingCharacters(in: .whitespaces)) else {
             return false
         }

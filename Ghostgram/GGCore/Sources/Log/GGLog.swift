@@ -55,7 +55,8 @@ final class GGLogSink {
     static let ringCapacity = 2000
 
     private let lock = GGUnfairLock()
-    private var loggers: [String: Logger] = [:]
+    // GHOST: OSLog, not Logger: Telegram-macOS deploys to 10.13 and Logger needs macOS 11.
+    private var logs: [String: OSLog] = [:]
     private var processTag: String = "app"
     private var ring: [String] = []
     private var ringNext: Int = 0
@@ -71,7 +72,15 @@ final class GGLogSink {
 
     func write(level: Level, category: StaticString, message: String) {
         let categoryName = "\(category)"
-        let logger = self.logger(category: categoryName)
+        let log = self.log(category: categoryName)
+        guard #available(macOS 11.0, *) else {
+            GGLogSink.writeLegacy(log: log, level: level, message: message)
+            #if DEBUG
+            self.appendToRing(level: level, category: categoryName, message: message)
+            #endif
+            return
+        }
+        let logger = Logger(log)
         #if DEBUG
         switch level {
         case .debug:
@@ -96,15 +105,39 @@ final class GGLogSink {
         #endif
     }
 
-    private func logger(category: String) -> Logger {
-        return self.lock.withLock { () -> Logger in
-            if let logger = self.loggers[category] {
-                return logger
+    private func log(category: String) -> OSLog {
+        return self.lock.withLock { () -> OSLog in
+            if let log = self.logs[category] {
+                return log
             }
-            let logger = Logger(subsystem: "org.ghostgram", category: category)
-            self.loggers[category] = logger
-            return logger
+            let log = OSLog(subsystem: "org.ghostgram", category: category)
+            self.logs[category] = log
+            return log
         }
+    }
+
+    private static func writeLegacy(log: OSLog, level: Level, message: String) {
+        #if DEBUG
+        switch level {
+        case .debug:
+            os_log("%{public}@", log: log, type: .debug, message)
+        case .info:
+            os_log("%{public}@", log: log, type: .info, message)
+        case .warning:
+            os_log("%{public}@", log: log, type: .error, message)
+        case .error:
+            os_log("%{public}@", log: log, type: .error, message)
+        }
+        #else
+        switch level {
+        case .debug, .info:
+            break
+        case .warning:
+            os_log("%{private}@", log: log, type: .error, message)
+        case .error:
+            os_log("%{private}@", log: log, type: .error, message)
+        }
+        #endif
     }
 
     #if DEBUG
