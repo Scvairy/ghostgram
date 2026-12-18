@@ -140,7 +140,10 @@ func ggNotificationContent(_ content: UNNotificationContent) -> UNNotificationCo
     }
     mutable.title = updated.title
     mutable.subtitle = updated.subtitle
-    mutable.body = updated.body
+    // Only a changed body is written: setting it drops the custom emoji the attributed body carries.
+    if updated.body != original.body {
+        mutable.body = updated.body
+    }
     mutable.threadIdentifier = updated.threadIdentifier
     mutable.categoryIdentifier = updated.categoryIdentifier
     if updated.isSilent {

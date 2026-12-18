@@ -13,6 +13,10 @@ public enum GGExtrasSettings {
     public static let extraMuteDurations = GGSetting<Bool>("extras.extraMuteDurations", default: true)
     /// A push never names the account it was delivered to, even with several accounts.
     public static let hideAccountInNotifications = GGSetting<Bool>("extras.hideAccountInNotifications", default: false, scope: .appGroup, flags: [.extensions])
+    /// Diagnostics, Debug Settings ▸ «Notification test emoji (GG)»: the notification service puts a drawn test
+    /// glyph in front of every message push's text, whether or not the message has custom emoji, to show
+    /// whether the system draws inline images in notifications at all. No settings row.
+    public static let notificationTestEmoji = GGSetting<Bool>("extras.notificationTestEmoji", default: false, scope: .appGroup, flags: [.extensions, .noExport])
 
     // MARK: Сообщения › Чаты
     /// An in-chat search the server found nothing for looks for the text inside words of the

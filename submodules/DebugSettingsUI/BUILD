@@ -47,6 +47,8 @@ swift_library(
         "//submodules/TelegramUI/Components/Chat/ChatInputDictation",
         "//submodules/TelegramUI/Components/Chat/ChatInputDictationEngine",
         "//submodules/TelegramUI/Components/Chat/ChatMessageLocalTranscription",
+        # GHOST: Debug Settings ▸ «Notification test emoji (GG)» (GGExtrasSettings)
+        "//Ghostgram/Features/Shared:GGFeaturesShared",
     ],
     visibility = [
         "//visibility:public",

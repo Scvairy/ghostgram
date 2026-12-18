@@ -31,6 +31,7 @@ import ImageInpainting
 import FaceScanScreen
 import ChatInputDictation
 import ChatMessageLocalTranscription
+import GGFeaturesShared // GHOST: «Notification test emoji (GG)» (GGExtrasSettings.notificationTestEmoji)
 
 @objc private final class DebugControllerMailComposeDelegate: NSObject, MFMailComposeViewControllerDelegate {
     public func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
@@ -811,6 +812,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
     case sendProfileLogs
     case ggNewMessages(Bool) // GHOST: «Новые сообщения (GG)»
     case ggNewMessagesInfo // GHOST
+    case ggNotificationTestEmoji(Bool) // GHOST: «Notification test emoji (GG)»
 
     var section: ItemListSectionId {
         switch self {
@@ -844,7 +846,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
             return DebugControllerSection.info.rawValue
         case .collectCpuProfile, .sendProfileLogs:
             return DebugControllerSection.profiling.rawValue
-        case .ggNewMessages, .ggNewMessagesInfo: // GHOST
+        case .ggNewMessages, .ggNewMessagesInfo, .ggNotificationTestEmoji: // GHOST
             return DebugControllerSection.ghostgram.rawValue
         }
     }
@@ -1104,6 +1106,8 @@ private enum DebugControllerEntry: ItemListNodeEntry {
             return 1000
         case .ggNewMessagesInfo: // GHOST
             return 1001
+        case .ggNotificationTestEmoji: // GHOST
+            return 1002
         }
     }
 
@@ -2452,6 +2456,11 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                     return current
                 }).start()
             })
+        // GHOST: diagnostics for custom emoji in notifications: the extension puts a test glyph in front of every message push
+        case let .ggNotificationTestEmoji(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Notification test emoji (GG)", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                GGExtrasSettings.notificationTestEmoji.set(value)
+            })
         case .ggNewMessagesInfo:
             return ItemListTextItem(presentationData: presentationData, text: .plain("Новый движок списка сообщений и режим без пузырей. Действует на чаты, открытые после включения. В «Оформлении» появится переключатель «Режим пузырей»."), sectionId: self.section)
         case .sendProfileLogs:
@@ -2595,6 +2604,7 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
         // GHOST: «Новые сообщения (GG)», appended here because its section sorts right before EXPERIMENTS
         entries.append(.ggNewMessages(experimentalSettings.ggNewMessages && experimentalSettings.coreListChatBackend))
         entries.append(.ggNewMessagesInfo)
+        entries.append(.ggNotificationTestEmoji(GGExtrasSettings.notificationTestEmoji.value)) // GHOST
     }
     entries.append(.experimentsHeader(presentationData.theme))
     if isMainApp {
@@ -2788,8 +2798,8 @@ public func debugController(sharedContext: SharedAccountContext, context: Accoun
         preferencesSignal = .single((nil, nil))
     }
     
-    let signal = combineLatest(sharedContext.presentationData, sharedContext.accountManager.sharedData(keys: Set([SharedDataKeys.loggingSettings, ApplicationSpecificSharedDataKeys.mediaInputSettings, ApplicationSpecificSharedDataKeys.experimentalUISettings, SharedDataKeys.networkEngineSettings, SharedDataKeys.leanSyncCoreSettings])), preferencesSignal, ChatInputDictationAudioArchive.shared.state)
-    |> map { presentationData, sharedData, preferences, dictationAudio -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    let signal = combineLatest(sharedContext.presentationData, sharedContext.accountManager.sharedData(keys: Set([SharedDataKeys.loggingSettings, ApplicationSpecificSharedDataKeys.mediaInputSettings, ApplicationSpecificSharedDataKeys.experimentalUISettings, SharedDataKeys.networkEngineSettings, SharedDataKeys.leanSyncCoreSettings])), preferencesSignal, ChatInputDictationAudioArchive.shared.state, GGExtrasSettings.notificationTestEmoji.signal /* GHOST: redraws its switch */)
+    |> map { presentationData, sharedData, preferences, dictationAudio, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let loggingSettings: LoggingSettings
         if let value = sharedData.entries[SharedDataKeys.loggingSettings]?.get(LoggingSettings.self) {
             loggingSettings = value

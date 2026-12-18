@@ -23,6 +23,7 @@ import CoreServices
 import ImageIO
 import UniformTypeIdentifiers
 import GGFeaturesShared // GHOST: Swiftgram-parity settings read by the extension (W5-SG)
+import GGCore // GHOST: GGLog for the custom emoji diagnostics
 
 private let queue = Queue()
 
@@ -292,9 +293,40 @@ private func convertLottieImage(data: Data, size: CGSize, forceSquare: Bool) -> 
     } else {
         actualSize = size
     }
-    let context = DrawingContext(size: actualSize, scale: 1.0, opaque: false, clear: true)
-    animation.renderFrame(with: 0, into: context.bytes.assumingMemoryBound(to: UInt8.self), width: Int32(context.scaledSize.width), height: Int32(context.scaledSize.height), bytesPerRow: Int32(context.bytesPerRow))
-    return context.generateImage()
+    // GHOST: not always frame 0: an emoji that animates in starts from an empty frame, and its glyph was a
+    // transparent square.
+    let frameCount = max(1, animation.frameCount)
+    var candidates: [Int32] = []
+    for index in [0, frameCount / 2, frameCount / 4, frameCount * 3 / 4, frameCount - 1] where !candidates.contains(index) {
+        candidates.append(index)
+    }
+    // Of a few frames, the one that covers most: a mid-animation frame can be a partial drawing.
+    var best: (context: DrawingContext, visible: Int)?
+    for index in candidates {
+        let context = DrawingContext(size: actualSize, scale: 1.0, opaque: false, clear: true)
+        animation.renderFrame(with: index, into: context.bytes.assumingMemoryBound(to: UInt8.self), width: Int32(context.scaledSize.width), height: Int32(context.scaledSize.height), bytesPerRow: Int32(context.bytesPerRow))
+        let visible = ggVisiblePixelCount(context)
+        GGLog.info("notificationEmoji", "lottie frame \(index) of \(frameCount): \(visible) visible pixels")
+        if best == nil || visible > best!.visible {
+            best = (context, visible)
+        }
+    }
+    return best?.context.generateImage()
+}
+
+/// GHOST: pixels with any alpha (DrawingContext is 32-bit premultiplied, alpha in the last byte on little-endian).
+private func ggVisiblePixelCount(_ context: DrawingContext) -> Int {
+    let bytes = context.bytes.assumingMemoryBound(to: UInt8.self)
+    let width = Int(context.scaledSize.width)
+    let height = Int(context.scaledSize.height)
+    var count = 0
+    for y in 0 ..< height {
+        let row = bytes + y * context.bytesPerRow
+        for x in 0 ..< width where row[x * 4 + 3] != 0 {
+            count += 1
+        }
+    }
+    return count
 }
 
 private func testAvatarImage(size: CGSize) -> UIImage? {
@@ -505,6 +537,7 @@ private struct NotificationContent: CustomStringConvertible {
     var body: String?
     var customEmoji: [CustomEmoji] = []
     var resolvedEmojiFiles: [Int64: String] = [:]
+    var ggTemplateEmojiFileIds = Set<Int64>() // GHOST: single-colour emoji, tinted with the text colour (ggAttributedBody)
     var threadId: String?
     var sound: String?
     var badge: Int?
@@ -620,55 +653,24 @@ private struct NotificationContent: CustomStringConvertible {
         if let subtitle = self.subtitle {
             content.subtitle = subtitle
         }
+        // GHOST: the text with its custom emoji as image glyphs is built once and handed to the system with the
+        // intent (UNNotificationAttributedMessageContext, below): `updating(from: intent)` rebuilds the content from
+        // the intent's plain text and dropped the private `attributedBody` upstream set here. Upstream's `try!` on
+        // the glyph is a logged failure instead (a crash showed the server's plain push).
+        var ggAttributedBody: NSAttributedString?
         if let body = self.body {
+            content.body = body
             if #available(iOS 18.0, *) {
                 // Not while locked: the locked message below replaces only `body`, and an `attributedBody` set
                 // here would still show the message's text.
-                if self.isLockedMessage == nil, !self.resolvedEmojiFiles.isEmpty {
-                    let attributedString = NSMutableAttributedString(string: body)
-                    
-                    let sortedEmoji = self.customEmoji.sorted(by: { $0.range.lowerBound < $1.range.lowerBound })
-                    
-                    // An emoji repeated in the body is decoded once.
-                    var images: [Int64: UIImage] = [:]
-                    for emoji in sortedEmoji.reversed() {
-                        if emoji.range.lowerBound < 0 || emoji.range.upperBound > attributedString.length {
-                            continue
-                        }
-                        let image: UIImage
-                        if let cachedImage = images[emoji.fileId] {
-                            image = cachedImage
-                        } else {
-                            guard let filePath = self.resolvedEmojiFiles[emoji.fileId] else {
-                                continue
-                            }
-                            guard let fileData = try? Data(contentsOf: URL(fileURLWithPath: filePath)) else {
-                                continue
-                            }
-                            if let lottieImage = convertLottieImage(data: fileData, size: CGSize(width: 40.0, height: 40.0), forceSquare: false) {
-                                image = lottieImage
-                            } else if let webpImage = WebP.convert(fromWebP: fileData) {
-                                image = webpImage
-                            } else {
-                                continue
-                            }
-                            images[emoji.fileId] = image
-                        }
-                        
-                        let emojiRange = NSRange(location: emoji.range.lowerBound, length: emoji.range.upperBound - emoji.range.lowerBound)
-                        let substring = attributedString.attributedSubstring(from: emojiRange)
-                        
-                        let glyph = try! Customoji.makeGlyph(from: image, description: substring.string, tileSizes: [40], cropToSquare: false)
-                        let imageString = NSAttributedString(adaptiveImageGlyph: glyph, attributes: [:])
-                        attributedString.replaceCharacters(in: emojiRange, with: "")
-                        attributedString.insert(imageString, at: emojiRange.lowerBound)
+                if self.isLockedMessage == nil {
+                    ggAttributedBody = self.ggAttributedBody(body: body)
+                    if let ggAttributedBody, self.sender == nil {
+                        // No intent to carry it: upstream's private key.
+                        content.setValue(ggAttributedBody, forKey: "attributedBody")
+                        GGLog.info("notificationEmoji", "attributed body set by key (no sender)")
                     }
-                    content.setValue(attributedString, forKey: "attributedBody")
-                } else {
-                    content.body = body
                 }
-            } else {
-                content.body = body
             }
         }
         
@@ -699,6 +701,7 @@ private struct NotificationContent: CustomStringConvertible {
             }
         }
 
+        var ggUpdatedContent: UNNotificationContent? // GHOST: what updating(from: UNNotificationAttributedMessageContext) returns
         if #available(iOS 15.0, *) {
             if self.isLockedMessage == nil, let sender = self.sender, let donatedSenderName = names.donatedSenderName, let displayedSenderName = names.displayedSenderName {
                 let donatedIntent = self.incomingMessageIntent(sender: sender, senderName: donatedSenderName, groupName: donatedSenderName, body: content.body)
@@ -720,14 +723,144 @@ private struct NotificationContent: CustomStringConvertible {
                 }
 
                 do {
-                    content = try content.updating(from: displayedIntent) as! UNMutableNotificationContent
+                    // GHOST: with custom emoji, the intent goes with the attributed text (see ggAttributedBody above)
+                    if #available(iOS 18.0, *), let ggAttributedBody {
+                        // Returns an immutable UNNotificationContent: a cast to the mutable class aborts the extension.
+                        let context = UNNotificationAttributedMessageContext(sendMessageIntent: displayedIntent, attributedContent: ggAttributedBody)
+                        let updated = try content.updating(from: context)
+                        ggUpdatedContent = updated
+                        GGLog.info("notificationEmoji", "updated from attributed message context: \(type(of: updated)), body length \(updated.body.count)")
+                    } else {
+                        content = try content.updating(from: displayedIntent) as! UNMutableNotificationContent
+                    }
                 } catch let e {
+                    GGLog.error("notificationEmoji", "updating(from:) failed: \(e)") // GHOST: logged
                     print("Exception: \(e)")
                 }
             }
         }
 
-        return content
+        return ggUpdatedContent ?? content // GHOST: see ggUpdatedContent
+    }
+}
+
+// GHOST: the body with its custom emoji as adaptive image glyphs (upstream's loop from generate(), moved here with
+// logging), and the Debug Settings test glyph (GGExtrasSettings.notificationTestEmoji). Nil: nothing to draw.
+@available(iOS 18.0, *)
+private extension NotificationContent {
+    func ggAttributedBody(body: String) -> NSAttributedString? {
+        let testGlyph = GGExtrasSettings.notificationTestEmoji.value
+        GGLog.info("notificationEmoji", "body: \(self.customEmoji.count) emoji entities, \(self.resolvedEmojiFiles.count) files resolved, test glyph \(testGlyph ? "on" : "off")")
+        if self.resolvedEmojiFiles.isEmpty && !testGlyph {
+            return nil
+        }
+        let attributedString = NSMutableAttributedString(string: body)
+        var replaced = 0
+
+        let sortedEmoji = self.customEmoji.sorted(by: { $0.range.lowerBound < $1.range.lowerBound })
+        // An emoji repeated in the body is decoded once.
+        var images: [Int64: UIImage] = [:]
+        for emoji in sortedEmoji.reversed() {
+            if emoji.range.lowerBound < 0 || emoji.range.upperBound > attributedString.length {
+                GGLog.warning("notificationEmoji", "emoji \(emoji.fileId): range \(emoji.range) outside the body (\(attributedString.length))")
+                continue
+            }
+            var image: UIImage
+            if let cachedImage = images[emoji.fileId] {
+                image = cachedImage
+            } else {
+                guard let filePath = self.resolvedEmojiFiles[emoji.fileId] else {
+                    GGLog.warning("notificationEmoji", "emoji \(emoji.fileId): no file")
+                    continue
+                }
+                guard let fileData = try? Data(contentsOf: URL(fileURLWithPath: filePath)) else {
+                    GGLog.warning("notificationEmoji", "emoji \(emoji.fileId): file unreadable")
+                    continue
+                }
+                if let lottieImage = convertLottieImage(data: fileData, size: CGSize(width: 160.0, height: 160.0), forceSquare: false) {
+                    image = lottieImage
+                    GGLog.info("notificationEmoji", "emoji \(emoji.fileId): lottie \(lottieImage.size) x\(lottieImage.scale)")
+                } else if let webpImage = WebP.convert(fromWebP: fileData) {
+                    image = webpImage
+                    GGLog.info("notificationEmoji", "emoji \(emoji.fileId): webp \(webpImage.size) x\(webpImage.scale)")
+                } else {
+                    GGLog.warning("notificationEmoji", "emoji \(emoji.fileId): not lottie or webp (\(fileData.count) bytes, starts \(fileData.prefix(4).map { String(format: "%02x", $0) }.joined()))")
+                    continue
+                }
+                if self.ggTemplateEmojiFileIds.contains(emoji.fileId) {
+                    image = ggTintedEmojiImage(image, color: ggNotificationTextColor())
+                    GGLog.info("notificationEmoji", "emoji \(emoji.fileId): single colour, tinted for \(UIScreen.main.traitCollection.userInterfaceStyle == .dark ? "dark" : "light")")
+                }
+                images[emoji.fileId] = image
+            }
+
+            let emojiRange = NSRange(location: emoji.range.lowerBound, length: emoji.range.upperBound - emoji.range.lowerBound)
+            let substring = attributedString.attributedSubstring(from: emojiRange)
+            do {
+                let glyph = try Customoji.makeGlyph(from: image, description: substring.string, tileSizes: ggGlyphTileSizes(image), cropToSquare: true)
+                let imageString = NSAttributedString(adaptiveImageGlyph: glyph, attributes: [:])
+                attributedString.replaceCharacters(in: emojiRange, with: imageString)
+                replaced += 1
+            } catch let error {
+                GGLog.warning("notificationEmoji", "emoji \(emoji.fileId): no glyph: \(error)")
+            }
+        }
+
+        if testGlyph, let image = ggNotificationTestGlyphImage() {
+            do {
+                let glyph = try Customoji.makeGlyph(from: image, description: "GG test", tileSizes: [40, 64, 96, 160], cropToSquare: true)
+                attributedString.insert(NSAttributedString(string: " "), at: 0)
+                attributedString.insert(NSAttributedString(adaptiveImageGlyph: glyph, attributes: [:]), at: 0)
+                replaced += 1
+            } catch let error {
+                GGLog.warning("notificationEmoji", "test glyph: \(error)")
+            }
+        }
+
+        GGLog.info("notificationEmoji", "body: \(replaced) glyphs placed")
+        return replaced == 0 ? nil : attributedString
+    }
+}
+
+/// The glyph's tile sizes (px) up to the image's shorter side; upstream made a single 40 px tile.
+private func ggGlyphTileSizes(_ image: UIImage) -> [Int] {
+    let side = Int(min(image.size.width * image.scale, image.size.height * image.scale))
+    let sizes = [40, 64, 96, 160].filter { $0 <= side }
+    return sizes.isEmpty ? [side] : sizes
+}
+
+/// The notification's text colour: a glyph is a picture, the system does not tint it like the text.
+private func ggNotificationTextColor() -> UIColor {
+    return UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .white : .black
+}
+
+/// A single-colour emoji, drawn white by the renderer, in `color` (its alpha kept).
+private func ggTintedEmojiImage(_ image: UIImage, color: UIColor) -> UIImage {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = image.scale
+    format.opaque = false
+    return UIGraphicsImageRenderer(size: image.size, format: format).image { context in
+        let rect = CGRect(origin: CGPoint(), size: image.size)
+        image.draw(in: rect)
+        context.cgContext.setBlendMode(.sourceIn)
+        context.cgContext.setFillColor(color.cgColor)
+        context.cgContext.fill(rect)
+    }
+}
+
+/// A 160 px square that no font draws: a red disc with a white ring.
+private func ggNotificationTestGlyphImage() -> UIImage? {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1.0
+    format.opaque = false
+    let size = CGSize(width: 160.0, height: 160.0)
+    return UIGraphicsImageRenderer(size: size, format: format).image { context in
+        let cgContext = context.cgContext
+        cgContext.setFillColor(UIColor.systemRed.cgColor)
+        cgContext.fillEllipse(in: CGRect(origin: CGPoint(), size: size))
+        cgContext.setStrokeColor(UIColor.white.cgColor)
+        cgContext.setLineWidth(16.0)
+        cgContext.strokeEllipse(in: CGRect(x: 40.0, y: 40.0, width: 80.0, height: 80.0))
     }
 }
 
@@ -1372,9 +1505,10 @@ private final class NotificationServiceHandler {
                                         reportDelivery = true
                                     }
                                 }
-                                var enableInlineEmoji = true
+                                let enableInlineEmoji = true
+                                // GHOST: Ghostgram shows custom emoji in notifications although the server's `_ddie` turns them off
                                 if let _ = aps["_ddie"] {
-                                    enableInlineEmoji = false
+                                    GGLog.info("notificationEmoji", "push has _ddie, ignored")
                                 }
                                 action = .poll(peerId: peerId, content: content, messageId: messageIdValue, reportDelivery: reportDelivery, enableInlineEmoji: enableInlineEmoji)
 
@@ -1752,12 +1886,26 @@ private final class NotificationServiceHandler {
                                             }
                                         }
                                         
+                                        let ggTemplateEmojiFileIds = Atomic<Set<Int64>>(value: Set()) // GHOST: see NotificationContent.ggTemplateEmojiFileIds
                                         var resolvedEmojiFiles: Signal<[Int64: String], NoError> = _internal_resolveInlineStickers(postbox: stateManager.postbox, network: stateManager.network, fileIds: uniqueEmojiIds)
                                         |> mapToSignal { files -> Signal<[Int64: String], NoError> in
                                             var fetchSignals: [Signal<(Int64, String?), NoError>] = []
                                             
+                                            // GHOST: single-colour emoji are tinted; what a video emoji offers besides its video (diagnostics)
                                             for (_, file) in files {
-                                                if let resource = file.resource as? TelegramMultipartFetchableResource {
+                                                if file.isCustomTemplateEmoji {
+                                                    let _ = ggTemplateEmojiFileIds.modify { $0.union([file.fileId.id]) }
+                                                }
+                                                GGLog.info("notificationEmoji", "file \(file.fileId.id): \(file.mimeType), template \(file.isCustomTemplateEmoji), previews \(file.previewRepresentations.map { "\(Int($0.dimensions.width))x\(Int($0.dimensions.height))" }), immediate thumbnail \(file.immediateThumbnailData?.count ?? 0) bytes")
+                                            }
+                                            for (_, file) in files {
+                                                // GHOST: a video emoji goes as its still preview (WebP): the extension decodes no video
+                                                var ggResource: MediaResource = file.resource
+                                                if file.isVideoEmoji || file.isVideoSticker, let preview = file.previewRepresentations.last {
+                                                    ggResource = preview.resource
+                                                    GGLog.info("notificationEmoji", "file \(file.fileId.id): video, its preview instead")
+                                                }
+                                                if let resource = ggResource as? TelegramMultipartFetchableResource {
                                                     let fetchSignal: Signal<(Int64, String?), NoError>
                                                     if let path = stateManager.postbox.mediaBox.completedResourcePath(resource) {
                                                         fetchSignal = .single((file.fileId.id, path))
@@ -2013,6 +2161,8 @@ private final class NotificationServiceHandler {
                                                 }
                                                 
                                                 content.resolvedEmojiFiles = resolvedEmojiFiles
+                                                content.ggTemplateEmojiFileIds = ggTemplateEmojiFileIds.with { $0 } // GHOST
+                                                GGLog.info("notificationEmoji", "fetch: \(resolvedEmojiFiles.count) of \(uniqueEmojiIds.count) emoji files") // GHOST: custom emoji diagnostics
 
                                                 Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
@@ -2181,6 +2331,8 @@ private final class NotificationServiceHandler {
                                                     }
                                                 }
                                             }
+                                            // GHOST: custom emoji diagnostics (no text, counts only)
+                                            GGLog.info("notificationEmoji", "poll: message \(storedMessage == nil ? "not stored" : "stored"), inline emoji \(enableInlineEmoji ? "on" : "off"), \(content.customEmoji.count) entities")
                                             
                                             return (content, storedMessage)
                                         }
