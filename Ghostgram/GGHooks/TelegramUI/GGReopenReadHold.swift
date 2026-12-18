@@ -1,18 +1,24 @@
 // Compiled into TelegramUI (filegroup //Ghostgram/GGHooks:TelegramUIHookSources). Reads held on return
 // (GGMessagesSettings.holdReadsOnReturn): a chat that was on screen when the app went to the background, or one a
 // session restore reopens (`GGReopenReadHold.hold`), marks nothing read when the app comes back, neither on this
-// device nor on the server. A «Mark as read» button over the chat shows while it is held and has unread messages.
-// The hold ends when the button is tapped, when a message is sent from the chat, and when the chat is left (pushed
-// over or popped; a modal over it is not leaving). A chat left while held keeps its messages unread.
+// device nor on the server. While held, the chat's «Unread Messages» separator stands at the live read edge (above
+// the first message that came in since), and a «Mark as read» button rides at its trailing end; once the separator
+// scrolls up past the navigation bar, the button stays pinned under it, as the date headers do. The separator stays
+// where it was after the hold ends, until the chat is left. The hold ends when the button is tapped, when a message
+// is sent from the chat, and when the chat is left (pushed over or popped; a modal over it is not leaving). A chat
+// left while held keeps its messages unread.
 
 import Foundation
 import UIKit
 import AsyncDisplayKit
 import Display
 import SwiftSignalKit
+import Postbox
 import TelegramCore
 import TelegramPresentationData
 import AccountContext
+import ChatMessageItemImpl
+import ChatMessageItemView
 import GGCore
 import GGHooks
 import GGFeaturesShared
@@ -124,15 +130,68 @@ func ggReopenReadsHeld(_ chat: ChatControllerImpl) -> Signal<Bool, NoError> {
     return GGReopenReadHold.signal(chat)
 }
 
+/// The read edge a history list draws its unread separator at. Upstream fixes the read state when the chat opens, so
+/// messages that come in while it is open never get a separator; a held chat reads nothing, so its live read state
+/// still marks where the user left off. Main thread.
+final class GGHeldUnreadEdge {
+    let isHeld = Promise<Bool>(false)
+    /// The separator's index while it is moved to the held read edge.
+    fileprivate(set) var maxReadIndex: MessageIndex?
+    fileprivate var pinnedReadStates: MessageHistoryViewReadState?
+    fileprivate var lastVersion: Int?
+    fileprivate weak var boundChat: ChatControllerImpl?
+}
+
+private func ggReadStatesHaveUnread(_ readStates: MessageHistoryViewReadState?) -> Bool {
+    guard let readStates, case let .peer(states) = readStates else {
+        return false
+    }
+    return states.values.contains(where: { $0.count > 0 })
+}
+
+/// GHOST hook target: ChatHistoryListNodeImpl, on the history views before they become entries.
+func ggUnreadSeparatorAtHeldEdge(_ updates: Signal<(ChatHistoryViewUpdate, Int, ChatHistoryLocationInput?, ClosedRange<Int32>?, Set<MessageId>), NoError>, edge: GGHeldUnreadEdge) -> Signal<(ChatHistoryViewUpdate, Int, ChatHistoryLocationInput?, ClosedRange<Int32>?, Set<MessageId>), NoError> {
+    return combineLatest(queue: .mainQueue(), updates, edge.isHeld.get() |> distinctUntilChanged)
+    |> map { update, isHeld in
+        let isRepeat = edge.lastVersion == update.1
+        edge.lastVersion = update.1
+        guard case let .HistoryView(view, type, scrollPosition, flashIndicators, originalScrollPosition, initialData, id) = update.0 else {
+            return update
+        }
+        if isHeld, ggReadStatesHaveUnread(view.transientReadStates) {
+            edge.pinnedReadStates = view.transientReadStates
+        }
+        guard let pinnedReadStates = edge.pinnedReadStates else {
+            edge.maxReadIndex = nil
+            return update
+        }
+        let pinnedView = MessageHistoryView(base: view, fixed: pinnedReadStates, transient: view.transientReadStates)
+        edge.maxReadIndex = pinnedView.maxReadIndex
+        if isRepeat {
+            // Only the hold changed: the same view again, without its scroll.
+            return (.HistoryView(view: pinnedView, type: .Generic(type: .Generic), scrollPosition: nil, flashIndicators: false, originalScrollPosition: nil, initialData: initialData, id: id), update.1, update.2, update.3, update.4)
+        }
+        return (.HistoryView(view: pinnedView, type: type, scrollPosition: scrollPosition, flashIndicators: flashIndicators, originalScrollPosition: originalScrollPosition, initialData: initialData, id: id), update.1, update.2, update.3, update.4)
+    }
+}
+
 private final class GGReopenReadHoldOverlay: NSObject, GGChatOverlay {
+    private static let buttonHeight: CGFloat = 24.0
+    /// Centres the pinned button on the floating date header's line.
+    private static let pinnedTopInset: CGFloat = 5.0
+    private static let trailingInset: CGFloat = 10.0
+
     let node: ASDisplayNode
     let placement: GGChatOverlayPlacement = .aboveHistory
 
     private weak var chat: ChatControllerImpl?
     private let button: UIButton
-    private var isVisible = false
+    private var isActive = false
+    private var isButtonShown = false
     private var stateDisposable: Disposable?
     private var lastLayout: (CGRect, UIEdgeInsets)?
+    private var displayLink: CADisplayLink?
+    private var appliedTheme: PresentationTheme?
 
     init(chat: ChatControllerImpl) {
         self.chat = chat
@@ -141,9 +200,12 @@ private final class GGReopenReadHoldOverlay: NSObject, GGChatOverlay {
         super.init()
 
         self.node.isHidden = true
-        self.button.titleLabel?.font = Font.semibold(15.0)
-        self.button.layer.cornerRadius = 18.0
+        self.button.alpha = 0.0
+        self.button.titleLabel?.font = Font.semibold(13.0)
+        self.button.layer.cornerRadius = GGReopenReadHoldOverlay.buttonHeight / 2.0
         self.button.clipsToBounds = true
+        self.button.setTitle(GGStrings.Chats.ReadHold.markAsRead, for: .normal)
+        self.button.accessibilityLabel = GGStrings.Chats.ReadHold.markAsRead
         self.button.addTarget(self, action: #selector(self.buttonPressed), for: .touchUpInside)
         self.node.view.addSubview(self.button)
 
@@ -157,50 +219,110 @@ private final class GGReopenReadHoldOverlay: NSObject, GGChatOverlay {
         |> distinctUntilChanged
         self.stateDisposable = (combineLatest(GGReopenReadHold.signal(chat), hasUnread)
         |> deliverOnMainQueue).start(next: { [weak self] isHeld, hasUnread in
-            self?.setVisible(isHeld && hasUnread)
+            self?.setActive(isHeld && hasUnread)
         })
     }
 
     deinit {
         self.stateDisposable?.dispose()
+        self.displayLink?.invalidate()
     }
 
-    private func setVisible(_ isVisible: Bool) {
-        if self.isVisible == isVisible {
+    private func setActive(_ isActive: Bool) {
+        if self.isActive == isActive {
             return
         }
-        self.isVisible = isVisible
-        if isVisible {
-            self.node.isHidden = false
-            self.node.alpha = 0.0
-            if let (bounds, insets) = self.lastLayout {
-                self.updateLayout(bounds: bounds, insets: insets, transition: .immediate)
-            }
+        self.isActive = isActive
+        self.node.isHidden = !isActive
+        if isActive {
+            let displayLink = CADisplayLink(target: GGReopenReadHoldDisplayLinkTarget(overlay: self), selector: #selector(GGReopenReadHoldDisplayLinkTarget.tick))
+            displayLink.add(to: .main, forMode: .common)
+            self.displayLink = displayLink
+        } else {
+            self.displayLink?.invalidate()
+            self.displayLink = nil
         }
-        ContainedViewLayoutTransition.animated(duration: 0.2, curve: .easeInOut).updateAlpha(node: self.node, alpha: isVisible ? 1.0 : 0.0, completion: { [weak self] _ in
-            guard let self, !self.isVisible else {
-                return
-            }
-            self.node.isHidden = true
-        })
+        self.updateButton()
     }
 
     func updateLayout(bounds: CGRect, insets: UIEdgeInsets, transition: ContainedViewLayoutTransition) {
         self.lastLayout = (bounds, insets)
-        if !self.isVisible {
+        if let chat = self.chat, chat.isNodeLoaded {
+            let edge = chat.chatDisplayNode.historyNode.ggHeldUnreadEdge
+            if edge.boundChat !== chat {
+                edge.boundChat = chat
+                edge.isHeld.set(GGReopenReadHold.signal(chat))
+            }
+        }
+        self.updateButton()
+    }
+
+    /// Rides at the trailing end of the unread separator; pinned under the navigation bar once the separator is above
+    /// it, and hidden while the user is above the separator.
+    fileprivate func updateButton() {
+        guard self.isActive, let chat = self.chat, chat.isNodeLoaded, let (bounds, insets) = self.lastLayout else {
+            self.setButtonShown(false)
             return
         }
-        let theme = self.chat?.presentationData.theme ?? defaultPresentationTheme
-        self.button.setTitle(GGStrings.Chats.ReadHold.markAsRead, for: .normal)
-        self.button.setTitleColor(theme.list.itemCheckColors.foregroundColor, for: .normal)
-        self.button.backgroundColor = theme.list.itemCheckColors.fillColor
-        self.button.accessibilityLabel = GGStrings.Chats.ReadHold.markAsRead
+        let historyNode = chat.chatDisplayNode.historyNode
+        let maxReadIndex = historyNode.ggHeldUnreadEdge.maxReadIndex
+        let height = GGReopenReadHoldOverlay.buttonHeight
+        let pinnedY = insets.top + GGReopenReadHoldOverlay.pinnedTopInset
 
-        let maxWidth = bounds.width - insets.left - insets.right - 32.0
-        let titleSize = self.button.titleLabel?.sizeThatFits(CGSize(width: maxWidth, height: 36.0)) ?? .zero
-        let width = min(max(ceil(titleSize.width) + 36.0, 120.0), maxWidth)
-        let frame = CGRect(x: insets.left + floor((bounds.width - insets.left - insets.right - width) / 2.0), y: bounds.height - insets.bottom - 36.0 - 12.0, width: width, height: 36.0)
-        transition.updateFrame(view: self.button, frame: frame)
+        var separatorY: CGFloat?
+        var hasMessages = false
+        var hasUnreadMessages = false
+        historyNode.forEachVisibleItemNode { itemNode in
+            if let itemNode = itemNode as? ChatUnreadItemNode {
+                let frame = itemNode.backgroundNode.layer.convert(itemNode.backgroundNode.bounds, to: self.node.layer)
+                separatorY = floor(frame.midY - height / 2.0)
+            } else if let itemNode = itemNode as? ChatMessageItemView, let item = itemNode.item {
+                hasMessages = true
+                if let maxReadIndex, item.message.index > maxReadIndex {
+                    hasUnreadMessages = true
+                }
+            }
+        }
+
+        let y: CGFloat
+        if let separatorY {
+            y = max(separatorY, pinnedY)
+        } else if hasUnreadMessages || !hasMessages || maxReadIndex == nil {
+            y = pinnedY
+        } else {
+            self.setButtonShown(false)
+            return
+        }
+        if y + height > bounds.height - insets.bottom {
+            self.setButtonShown(false)
+            return
+        }
+
+        let theme = chat.presentationData.theme
+        if self.appliedTheme !== theme {
+            self.appliedTheme = theme
+            self.button.setTitleColor(theme.list.itemCheckColors.foregroundColor, for: .normal)
+            self.button.backgroundColor = theme.list.itemCheckColors.fillColor
+        }
+        let maxWidth = max(0.0, bounds.width - insets.left - insets.right - GGReopenReadHoldOverlay.trailingInset * 2.0)
+        let titleWidth = self.button.titleLabel?.sizeThatFits(CGSize(width: maxWidth, height: height)).width ?? 0.0
+        let width = min(ceil(titleWidth) + 24.0, maxWidth)
+        let frame = CGRect(x: bounds.width - insets.right - GGReopenReadHoldOverlay.trailingInset - width, y: y, width: width, height: height)
+        if self.button.frame != frame {
+            self.button.frame = frame
+        }
+        self.setButtonShown(true)
+    }
+
+    private func setButtonShown(_ isShown: Bool) {
+        if self.isButtonShown == isShown {
+            return
+        }
+        self.isButtonShown = isShown
+        self.button.isUserInteractionEnabled = isShown
+        UIView.animate(withDuration: 0.15, animations: {
+            self.button.alpha = isShown ? 1.0 : 0.0
+        })
     }
 
     @objc private func buttonPressed() {
@@ -208,6 +330,19 @@ private final class GGReopenReadHoldOverlay: NSObject, GGChatOverlay {
             return
         }
         GGReopenReadHold.release(chat)
+    }
+}
+
+/// Keeps the display link from retaining the overlay.
+private final class GGReopenReadHoldDisplayLinkTarget: NSObject {
+    private weak var overlay: GGReopenReadHoldOverlay?
+
+    init(overlay: GGReopenReadHoldOverlay) {
+        self.overlay = overlay
+    }
+
+    @objc func tick() {
+        self.overlay?.updateButton()
     }
 }
 

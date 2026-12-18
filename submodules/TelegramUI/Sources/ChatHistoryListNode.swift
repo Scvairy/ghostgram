@@ -1688,6 +1688,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
     }
     
     private let fixedCombinedReadStates = Atomic<MessageHistoryViewReadState?>(value: nil)
+    let ggHeldUnreadEdge = GGHeldUnreadEdge() // GHOST: the read edge of a chat whose reads are held (GGReopenReadHold)
     private let currentViewVersion = Atomic<Int?>(value: nil)
     private let previousView = Atomic<(ChatHistoryView, Int, Set<MessageId>?, Int)?>(value: nil)
     private let previousHistoryAppearsCleared = Atomic<Bool?>(value: nil)
@@ -2219,6 +2220,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                 return historyViewUpdateValue
             }
         }
+        historyViewUpdate = ggUnreadSeparatorAtHeldEdge(historyViewUpdate, edge: self.ggHeldUnreadEdge) // GHOST: a chat whose reads are held shows its unread separator at the live read edge (GGReopenReadHold)
                 
         let startTime = CFAbsoluteTimeGetCurrent()
         var measure_isFirstTime = true
