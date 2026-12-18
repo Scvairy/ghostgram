@@ -5465,7 +5465,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("chats.menu.holdReadsOnReturn")
             }
 
-            /// A chat left open when you leave the app stays unread when you come back, until you tap Mark as read
+            /// A chat left open when you leave the app stays unread when you come back, until you tap the unread messages bar
             public static var holdReadsOnReturnInfo: Swift.String {
                 return GGLocalization.shared.string("chats.menu.holdReadsOnReturnInfo")
             }
@@ -5552,9 +5552,9 @@ public enum GGStrings {
         }
 
         public enum ReadHold {
-            /// Mark as read
-            public static var markAsRead: Swift.String {
-                return GGLocalization.shared.string("chats.readHold.markAsRead")
+            /// Unread messages.⏎Tap to read
+            public static var tapToRead: Swift.String {
+                return GGLocalization.shared.string("chats.readHold.tapToRead")
             }
         }
     }

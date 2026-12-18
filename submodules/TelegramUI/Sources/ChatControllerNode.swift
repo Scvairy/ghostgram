@@ -6312,6 +6312,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     }
     
     private func setupHistoryNode() {
+        self.historyNode.ggHeldUnreadEdge.bind(self.controller) // GHOST: bind each replacement history to the chat's read hold.
         var backgroundColors: [UInt32] = []
         switch self.chatPresentationInterfaceState.chatWallpaper {
         case let .file(file):
