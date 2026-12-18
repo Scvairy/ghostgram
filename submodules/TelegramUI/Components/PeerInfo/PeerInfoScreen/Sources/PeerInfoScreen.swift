@@ -7245,6 +7245,7 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
     
     override public func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        ggHandoffPeerInfo(self, appeared: false) // GHOST: forward profile visibility to GGHandoffHooks.
         
         if self.resetsHeaderExpansionOnDisappear {
             self.resetsHeaderExpansionOnDisappear = false
@@ -7336,6 +7337,7 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
     
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        ggHandoffPeerInfo(self, appeared: true) // GHOST: forward profile visibility to GGHandoffHooks.
         
         DispatchQueue.main.async { [weak self] in
             self?.didAppear = true

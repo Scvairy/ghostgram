@@ -54,6 +54,8 @@
   "extras.menu.messageToolsHeader": "Меню и выделение",
   "extras.menu.moreBrowsers": "Больше браузеров",
   "extras.menu.moreBrowsersInfo": "«Safari в приложении» и «Системный браузер» в настройках браузера Telegram",
+  "extras.menu.cloudRecents": "Недавние эмодзи и стикеры в iCloud",
+  "extras.menu.cloudRecentsInfo": "Передавать недавние эмодзи и идентификаторы стикеров в Timgram для Mac отдельно для каждого аккаунта. Синхронизация отправленных через Telegram работает и без iCloud.",
   "extras.menu.noRecordTooltip": "Без подсказки записи",
   "extras.menu.noRecordTooltipInfo": "Нажатие на микрофон или камеру не показывает «Удерживайте, чтобы записать»",
   "extras.menu.qrLoginAlways": "Вход по QR всегда",

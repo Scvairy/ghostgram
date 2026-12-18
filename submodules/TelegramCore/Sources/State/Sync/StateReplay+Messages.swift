@@ -256,6 +256,8 @@ extension ReplayContext {
                     } else if message.id.peerId.namespace == Namespaces.Peer.CloudUser, let cachedUserData = transaction.getPeerCachedData(peerId: message.id.peerId) as? CachedUserData, cachedUserData.flags.contains(.copyProtectionEnabled) || cachedUserData.flags.contains(.myCopyProtectionEnabled) {
 
                     } else {
+                        // GHOST: mirror emoji from other sessions alongside cloud stickers.
+                        if location == .InOrder { ggRecordCloudEmoji(message, accountPeerId: accountPeerId, transaction: transaction) }
                         inner: for media in message.media {
                             if let file = media as? TelegramMediaFile {
                                 for attribute in file.attributes {

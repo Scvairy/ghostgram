@@ -3,7 +3,11 @@
   "gallery.copyPhoto": "Скопировать фото",
   "gallery.menu.airPlay": "Пункт «AirPlay»",
   "gallery.menu.airPlayInfo": "Открывает скачанное видео в системном плеере с кнопкой AirPlay",
+  "gallery.menu.classicPlayer": "Классическое управление видео",
+  "gallery.menu.classicPlayerInfo": "Пауза рядом с полосой прогресса вместо больших кнопок посередине",
   "gallery.menu.copyPhoto": "Пункт «Скопировать фото»",
+  "gallery.menu.gifControls": "Управление воспроизведением GIF",
+  "gallery.menu.gifControlsInfo": "Ползунок и пауза в просмотрщике; GIF по-прежнему повторяются",
   "gallery.photoCopied": "Фото скопировано",
   "gallery.photoNotLoaded": "Фото ещё не загружено",
   "gallery.videoNotLoaded": "Видео ещё не скачано целиком"

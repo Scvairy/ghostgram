@@ -23,6 +23,7 @@ public enum GGExtrasSettings {
     /// A long press on a mention suggestion inserts it followed by « @», so the next list opens.
     public static let mentionChain = GGSetting<Bool>("extras.mentionChain", default: true)
     /// No «Удерживайте, чтобы записать» tooltip after a tap on the microphone / camera button.
+    public static let cloudRecents = GGSetting<Bool>("extras.cloudRecents", default: false, flags: [.noExport])
     public static let noRecordTooltip = GGSetting<Bool>("extras.noRecordTooltip", default: true)
 
     // MARK: Меню и жесты › Ссылки и «Поделиться»
@@ -95,6 +96,7 @@ public enum GGExtrasSettings {
         let _ = GGExtrasSettings.hideAccountInNotifications
         let _ = GGExtrasSettings.searchPartialWords
         let _ = GGExtrasSettings.mentionChain
+        let _ = GGExtrasSettings.cloudRecents
         let _ = GGExtrasSettings.noRecordTooltip
         let _ = GGExtrasSettings.linkPreviewOpensMedia
         let _ = GGExtrasSettings.linkMenuShare

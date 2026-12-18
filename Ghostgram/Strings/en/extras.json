@@ -52,6 +52,8 @@
   "extras.menu.messageToolsHeader": "Menu and Selection",
   "extras.menu.moreBrowsers": "More Browsers",
   "extras.menu.moreBrowsersInfo": "«In-App Safari» and «System Browser» in Telegram's browser settings",
+  "extras.menu.cloudRecents": "Sync Recents via iCloud",
+  "extras.menu.cloudRecentsInfo": "Also share recent emoji and sticker IDs with Timgram for Mac for each account. Telegram still syncs sent items when off.",
   "extras.menu.noRecordTooltip": "No Recording Hint",
   "extras.menu.noRecordTooltipInfo": "A tap on the microphone or camera does not show «Hold to record»",
   "extras.menu.qrLoginAlways": "QR Login Always",
