@@ -378,11 +378,7 @@ final class GGTikTokDownloads {
                     }
                     switch result {
                     case let .success(file):
-                        if GGTikTokDownloads.looksLikeVideo(file) {
-                            self.finishDownload(jobId: jobId, files: [file], isVideo: true)
-                        } else {
-                            self.fail(jobId: jobId, error: .unavailable)
-                        }
+                        self.finishDownload(jobId: jobId, files: [file], isVideo: true)
                     case let .failure(error):
                         self.fail(jobId: jobId, error: error)
                     }
@@ -460,14 +456,6 @@ final class GGTikTokDownloads {
                 }
             }
         })
-    }
-
-    private static func looksLikeVideo(_ file: URL) -> Bool {
-        guard let data = try? Data(contentsOf: file, options: .alwaysMapped), data.count >= 8 else {
-            return false
-        }
-        // ISO media: «ftyp» at offset 4.
-        return data.subdata(in: 4 ..< 8) == Data([0x66, 0x74, 0x79, 0x70])
     }
 
     private func updateProgress(jobId: Int64, client: GGTikTokClient, progress: Double, written: Int64, expected: Int64) {

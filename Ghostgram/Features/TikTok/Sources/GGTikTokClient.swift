@@ -36,7 +36,6 @@ enum GGTikTokError: Error, Equatable {
 }
 
 final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownloadDelegate {
-    static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     static let referer = "https://www.tiktok.com/"
     private static let maxPageBytes = 8 * 1024 * 1024
     private static let maxMediaBytes: Int64 = 1024 * 1024 * 1024
@@ -85,8 +84,9 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
         configuration.httpShouldSetCookies = true
         configuration.timeoutIntervalForRequest = 30.0
         configuration.timeoutIntervalForResource = 30.0 * 60.0
+        // Keep URLSession’s native user agent for both the page and its CDN. Advertising Chrome
+        // can return a JavaScript interstitial with status 200 instead of the post.
         configuration.httpAdditionalHeaders = [
-            "User-Agent": GGTikTokClient.userAgent,
             "Accept-Language": "en-US,en;q=0.9"
         ]
         if let proxy = proxy {
@@ -243,6 +243,14 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
         return handlers
     }
 
+    private static func looksLikeVideo(_ file: URL) -> Bool {
+        guard let data = try? Data(contentsOf: file, options: .alwaysMapped), data.count >= 8 else {
+            return false
+        }
+        // ISO media: «ftyp» at offset 4.
+        return data.subdata(in: 4 ..< 8) == Data([0x66, 0x74, 0x79, 0x70])
+    }
+
     // MARK: - URLSessionDelegate
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -275,6 +283,11 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
         }
         if let response = downloadTask.response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
             handlers.completion(.failure(.http(response.statusCode)))
+            return
+        }
+        // An HTTP 200 can still be HTML. Fail this mirror while downloadFirst can try the next one.
+        if handlers.destination.pathExtension == "mp4", !GGTikTokClient.looksLikeVideo(location) {
+            handlers.completion(.failure(.unavailable))
             return
         }
         // The file at `location` is removed when this method returns: move it now.
