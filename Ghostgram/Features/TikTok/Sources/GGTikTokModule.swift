@@ -24,10 +24,65 @@ enum GGTikTokSettings {
         let _ = GGTikTokSettings.isEnabled
         let _ = GGTikTokSettings.autoSend
         let _ = GGTikTokSettings.saveToPhotos
+        GGInstagramSettings.declare()
+    }
+
+    static func isEnabled(for source: GGPostSource) -> Bool {
+        switch source {
+        case .tikTok:
+            return GGTikTokSettings.isEnabled.value
+        case .instagram:
+            return GGInstagramSettings.isEnabled.value
+        }
+    }
+
+    static func autoSends(for source: GGPostSource) -> Bool {
+        switch source {
+        case .tikTok:
+            return GGTikTokSettings.autoSend.value
+        case .instagram:
+            return GGInstagramSettings.autoSend.value
+        }
+    }
+
+    static func savesToPhotos(for source: GGPostSource) -> Bool {
+        switch source {
+        case .tikTok:
+            return GGTikTokSettings.saveToPhotos.value
+        case .instagram:
+            return GGInstagramSettings.saveToPhotos.value
+        }
+    }
+
+    /// The sites whose download is on.
+    static var enabledSources: Set<GGPostSource> {
+        var result = Set<GGPostSource>()
+        if GGTikTokSettings.isEnabled.value {
+            result.insert(.tikTok)
+        }
+        if GGInstagramSettings.isEnabled.value {
+            result.insert(.instagram)
+        }
+        return result
     }
 }
 
-/// Entry point of the GGTikTok feature module: downloading TikTok posts by link.
+/// The same three switches for Instagram Reels and posts (owner 2026-12-20), with the same defaults.
+enum GGInstagramSettings {
+    /// «Скачивать видео из Instagram»: a Reel or post link sent to a chat downloads its video (or photos);
+    /// a link in any message gets «Скачать из Instagram» in its menu.
+    static let isEnabled = GGSetting<Bool>("instagram.isEnabled", default: false)
+    static let autoSend = GGSetting<Bool>("instagram.autoSend", default: true)
+    static let saveToPhotos = GGSetting<Bool>("instagram.saveToPhotos", default: false)
+
+    static func declare() {
+        let _ = GGInstagramSettings.isEnabled
+        let _ = GGInstagramSettings.autoSend
+        let _ = GGInstagramSettings.saveToPhotos
+    }
+}
+
+/// Entry point of the GGTikTok feature module: downloading TikTok and Instagram posts by link.
 public enum GGTikTokModule {
     /// Declares settings, menu rows and hook handlers. Called once on the main thread from
     /// `GGFeatures.registerAll()`, before `GGHookRegistry.freeze()`.
@@ -44,36 +99,51 @@ public enum GGTikTokModule {
         // the post only downloads. Edits are never touched. Early, so a feature that rewrites the text first
         // (translation) does not hide the link.
         GGChatScreenHooks.willSendText.register({ request, _ in
-            guard GGTikTokSettings.isEnabled.value, !request.isEditing else {
+            let enabled = GGTikTokSettings.enabledSources
+            guard !enabled.isEmpty, !request.isEditing else {
                 return false
             }
             let text = request.state.inputText.string
-            if text.range(of: "tiktok", options: .caseInsensitive) == nil {
+            if !GGTikTokLinks.mayContainLinks(text, sources: enabled) {
                 return false
             }
-            let links = GGTikTokLinks.links(in: text)
+            let links = GGTikTokLinks.links(in: text, sources: enabled)
             if links.isEmpty {
                 return false
             }
-            guard GGTikTokSettings.autoSend.value, let peerId = request.chatLocation.peerId else {
-                GGTikTokDownloads.shared.start(text: text, context: request.context, peerId: request.chatLocation.peerId, threadId: request.chatLocation.threadId)
+            // The sites whose links take the message's place; the others' links only download.
+            let replacing = enabled.filter { GGTikTokSettings.autoSends(for: $0) }
+            let replacingLinks = links.filter { replacing.contains($0.source) }
+            let downloadOnly = links.filter { !replacing.contains($0.source) }
+            guard !replacingLinks.isEmpty, let peerId = request.chatLocation.peerId else {
+                GGTikTokDownloads.shared.start(links: links, context: request.context, peerId: request.chatLocation.peerId, threadId: request.chatLocation.threadId)
                 return false
             }
-            let caption = GGTikTokLinks.removingLinks(from: text)
+            if !downloadOnly.isEmpty {
+                GGTikTokDownloads.shared.start(links: downloadOnly, context: request.context, peerId: peerId, threadId: request.chatLocation.threadId)
+            }
+            let caption = GGTikTokLinks.removingLinks(from: text, sources: replacing)
             request.replace(ChatTextInputState())
             request.clearReply()
-            GGTikTokDownloads.shared.startInPlaceOfMessage(links: links, text: text, caption: caption, context: request.context, peerId: peerId, threadId: request.chatLocation.threadId, replyToMessageId: request.replyToMessageId)
+            GGTikTokDownloads.shared.startInPlaceOfMessage(links: replacingLinks, text: text, caption: caption, context: request.context, peerId: peerId, threadId: request.chatLocation.threadId, replyToMessageId: request.replyToMessageId)
             return true
         }, order: -1000)
 
         // Any link's long-press menu.
         GGExtrasUIHooks.linkActions.register({ link in
-            guard GGTikTokSettings.isEnabled.value, let tikTokLink = GGTikTokLinks.link(fromString: link.url) else {
+            guard let tikTokLink = GGTikTokLinks.link(fromString: link.url), GGTikTokSettings.isEnabled(for: tikTokLink.source) else {
                 return []
             }
             let context = link.context
+            let title: String
+            switch tikTokLink.source {
+            case .tikTok:
+                title = GGStrings.TikTok.Link.download
+            case .instagram:
+                title = GGStrings.Instagram.Link.download
+            }
             return [
-                GGExtrasLinkAction(title: GGStrings.TikTok.Link.download, iconName: "Chat/Context Menu/Download", action: {
+                GGExtrasLinkAction(title: title, iconName: "Chat/Context Menu/Download", action: {
                     let chat = ggTikTokTopChat(context: context)
                     GGTikTokDownloads.shared.start(link: tikTokLink, context: context, peerId: chat?.peerId, threadId: chat?.threadId)
                 })
@@ -82,7 +152,7 @@ public enum GGTikTokModule {
 
         // The strip under the chat's pinned panel.
         GGChatScreenHooks.overlays.register({ screen in
-            guard GGTikTokSettings.isEnabled.value, !screen.isPreview, screen.chatLocation.peerId != nil else {
+            guard !GGTikTokSettings.enabledSources.isEmpty, !screen.isPreview, screen.chatLocation.peerId != nil else {
                 return []
             }
             return [GGTikTokStrip(screen: screen)]
@@ -105,6 +175,7 @@ func ggTikTokTopChat(context: AccountContext) -> ChatLocation? {
 
 enum GGTikTokMenu {
     static let section = GGMenuSectionID("tikTok.main")
+    static let instagramSection = GGMenuSectionID("instagram.main")
 
     static func register() {
         GGMenuRegistry.register(section: GGMenuSectionDescriptor(id: GGTikTokMenu.section, screen: .tab(.mediaDownloads), order: 350, header: { GGStrings.TikTok.Menu.header }, footer: { _ in GGStrings.TikTok.Menu.footer }))
@@ -135,6 +206,36 @@ enum GGTikTokMenu {
             subtitle: { GGStrings.TikTok.Menu.saveToPhotosInfo },
             kind: .toggle(.global(GGTikTokSettings.saveToPhotos)),
             isVisible: isEnabled
+        ))
+
+        GGMenuRegistry.register(section: GGMenuSectionDescriptor(id: GGTikTokMenu.instagramSection, screen: .tab(.mediaDownloads), order: 360, header: { GGStrings.Instagram.Menu.header }, footer: { _ in GGStrings.Instagram.Menu.footer }))
+        GGMenuRegistry.register(GGMenuRow(
+            id: "instagram.isEnabled",
+            section: GGTikTokMenu.instagramSection,
+            order: 100,
+            title: { GGStrings.Instagram.Menu.enable },
+            subtitle: { GGStrings.Instagram.Menu.enableInfo },
+            kind: .toggle(.global(GGInstagramSettings.isEnabled)),
+            searchKeywords: { [GGStrings.Instagram.Menu.keywords] }
+        ))
+        let isInstagramEnabled: (GGMenuContext) -> Bool = { _ in GGInstagramSettings.isEnabled.value }
+        GGMenuRegistry.register(GGMenuRow(
+            id: "instagram.autoSend",
+            section: GGTikTokMenu.instagramSection,
+            order: 200,
+            title: { GGStrings.TikTok.Menu.autoSend },
+            subtitle: { GGStrings.TikTok.Menu.autoSendInfo },
+            kind: .toggle(.global(GGInstagramSettings.autoSend)),
+            isVisible: isInstagramEnabled
+        ))
+        GGMenuRegistry.register(GGMenuRow(
+            id: "instagram.saveToPhotos",
+            section: GGTikTokMenu.instagramSection,
+            order: 300,
+            title: { GGStrings.TikTok.Menu.saveToPhotos },
+            subtitle: { GGStrings.TikTok.Menu.saveToPhotosInfo },
+            kind: .toggle(.global(GGInstagramSettings.saveToPhotos)),
+            isVisible: isInstagramEnabled
         ))
     }
 }

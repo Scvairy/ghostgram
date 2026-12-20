@@ -1,0 +1,10 @@
+{
+  "instagram.link.download": "تنزيل من Instagram",
+  "instagram.menu.enable": "تنزيل مقاطع Reels من Instagram",
+  "instagram.menu.enableInfo": "يُنزَّل رابط Reels أو المنشور الذي ترسله إلى محادثة فورًا",
+  "instagram.menu.footer": "يعمل مع مقاطع Reels والمنشورات العامة، بما فيها المنشورات المتعددة. إذا تعذّر تنزيل المنشور، تُرسَل رسالتك كما كتبتها. النقر على الدائرة في الشريط يلغي الإرسال. للروابط في الرسائل الأخرى، استخدم «تنزيل من Instagram» في قائمة الرابط (ضغطة مطوّلة): يُحفَظ المنشور في «الصور». تذهب الطلبات إلى Instagram فقط، دون تسجيل الدخول ودون ملفات تعريف الارتباط الخاصة بالتطبيق، وعبر وكيل Telegram إن كان مفعّلًا.",
+  "instagram.menu.header": "Instagram",
+  "instagram.menu.keywords": "instagram انستغرام reels ريلز فيديو صورة تنزيل",
+  "instagram.strip.downloadingItems": "جارٍ تنزيل {current} من {total}",
+  "instagram.strip.title": "Instagram"
+}

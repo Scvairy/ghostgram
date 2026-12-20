@@ -1,0 +1,10 @@
+{
+  "instagram.link.download": "Download from Instagram",
+  "instagram.menu.enable": "Download Instagram Reels",
+  "instagram.menu.enableInfo": "A Reel or post link you send to a chat is downloaded at once",
+  "instagram.menu.footer": "Works with public Reels and posts, carousels included. If a post cannot be downloaded, your message goes as written. Tapping the circle in the panel cancels the send. For links in other messages, use «Download from Instagram» in the link menu (long press): the post is saved to Photos. Requests go to Instagram only, signed out, without the app's cookies, through Telegram's proxy when one is on.",
+  "instagram.menu.header": "Instagram",
+  "instagram.menu.keywords": "instagram reels reel insta video photo download",
+  "instagram.strip.downloadingItems": "Downloading {current} of {total}",
+  "instagram.strip.title": "Instagram"
+}

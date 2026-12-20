@@ -1,11 +1,31 @@
 import Foundation
 
-/// A TikTok link as it was found in text.
+/// The site a post comes from. The module started with TikTok; Instagram Reels and posts take the same
+/// path (owner 2026-12-20: «то же самое, что для TikTok, но для Instagram Reels»), each with its own switch.
+enum GGPostSource: Equatable, Hashable {
+    case tikTok
+    case instagram
+}
+
+/// A TikTok or Instagram link as it was found in text.
 enum GGTikTokLink: Equatable {
     /// The post's id is in the link itself (`/@user/video/<id>`, `/@user/photo/<id>`, `m.tiktok.com/v/<id>.html`).
     case item(id: String)
     /// A short link (`vm.` / `vt.tiktok.com/…`, `tiktok.com/t/…`): the id is known after its redirect.
     case short(URL)
+    /// An Instagram post by its shortcode (`/reel/<code>`, `/reels/<code>`, `/p/<code>`, `/tv/<code>`).
+    case instagram(shortcode: String)
+    /// An Instagram share link (`instagram.com/share/reel/<token>`): the shortcode is known after its redirect.
+    case instagramShare(URL)
+
+    var source: GGPostSource {
+        switch self {
+        case .item, .short:
+            return .tikTok
+        case .instagram, .instagramShare:
+            return .instagram
+        }
+    }
 
     /// The key a job is known by (one job per post).
     var key: String {
@@ -14,70 +34,146 @@ enum GGTikTokLink: Equatable {
             return "item:" + id
         case let .short(url):
             return "short:" + url.absoluteString
+        case let .instagram(shortcode):
+            return "instagram:" + shortcode
+        case let .instagramShare(url):
+            return "instagramShare:" + url.absoluteString
         }
     }
 }
 
 enum GGTikTokLinks {
-    private static let finder: NSRegularExpression? = try? NSRegularExpression(pattern: "(?<![A-Za-z0-9_./@-])(?:https?://)?(?:[a-z0-9-]+\\.)?tiktok\\.com/[^\\s<>\"'«»]+", options: [.caseInsensitive])
+    private static let tikTokFinder: NSRegularExpression? = try? NSRegularExpression(pattern: "(?<![A-Za-z0-9_./@-])(?:https?://)?(?:[a-z0-9-]+\\.)?tiktok\\.com/[^\\s<>\"'«»]+", options: [.caseInsensitive])
+    private static let instagramFinder: NSRegularExpression? = try? NSRegularExpression(pattern: "(?<![A-Za-z0-9_./@-])(?:https?://)?(?:[a-z0-9-]+\\.)?(?:instagram\\.com|instagr\\.am)/[^\\s<>\"'«»]+", options: [.caseInsensitive])
     private static let itemIdPattern: NSRegularExpression? = try? NSRegularExpression(pattern: "/(?:video|photo|v)/([0-9]{6,25})(?:\\.html)?(?:[/?#]|$)", options: [.caseInsensitive])
+    /// `/reel/<code>`, also under a username (`/<user>/reel/<code>`). Shortcodes are case-sensitive.
+    private static let shortcodePattern: NSRegularExpression? = try? NSRegularExpression(pattern: "^/(?:[A-Za-z0-9._]{1,30}/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,60})(?:/|$)", options: [])
+    private static let sharePattern: NSRegularExpression? = try? NSRegularExpression(pattern: "^/share/(?:(?:p|reel|reels|tv)/)?[A-Za-z0-9_-]{4,}/?$", options: [])
 
-    /// Hosts the feature may talk to: the site and its media CDNs. Everything else (a redirect to a
-    /// third party included) is refused.
-    static func isAllowedHost(_ host: String?) -> Bool {
-        guard let host = host?.lowercased(), !host.isEmpty else {
-            return false
+    private static func finder(for source: GGPostSource) -> NSRegularExpression? {
+        switch source {
+        case .tikTok:
+            return GGTikTokLinks.tikTokFinder
+        case .instagram:
+            return GGTikTokLinks.instagramFinder
         }
-        if host == "tiktok.com" || host.hasSuffix(".tiktok.com") {
-            return true
+    }
+
+    /// The word a text must contain before the regular expressions run.
+    private static func marker(for source: GGPostSource) -> [String] {
+        switch source {
+        case .tikTok:
+            return ["tiktok"]
+        case .instagram:
+            return ["instagram", "instagr.am"]
         }
-        if host == "tiktokcdn.com" || host.hasSuffix(".tiktokcdn.com") {
-            return true
-        }
-        // Regional CDNs: tiktokcdn-eu.com, tiktokcdn-us.com…
-        let labels = host.split(separator: ".")
-        if labels.count >= 2 {
-            let domain = labels[labels.count - 2]
-            if domain.hasPrefix("tiktokcdn") && labels[labels.count - 1] == "com" {
+    }
+
+    static func mayContainLinks(_ text: String, sources: Set<GGPostSource>) -> Bool {
+        for source in sources {
+            for marker in GGTikTokLinks.marker(for: source) where text.range(of: marker, options: .caseInsensitive) != nil {
                 return true
             }
-        }
-        if host == "tiktokv.com" || host.hasSuffix(".tiktokv.com") {
-            return true
         }
         return false
     }
 
-    /// The post id in a full link, if it has one.
+    /// Hosts a job for `source` may talk to: the site and its media CDNs. Everything else (a redirect to a
+    /// third party included) is refused.
+    static func isAllowedHost(_ host: String?, source: GGPostSource) -> Bool {
+        guard let host = host?.lowercased(), !host.isEmpty else {
+            return false
+        }
+        let isDomain: (String) -> Bool = { domain in
+            return host == domain || host.hasSuffix("." + domain)
+        }
+        switch source {
+        case .tikTok:
+            if isDomain("tiktok.com") || isDomain("tiktokcdn.com") || isDomain("tiktokv.com") {
+                return true
+            }
+            // Regional CDNs: tiktokcdn-eu.com, tiktokcdn-us.com…
+            let labels = host.split(separator: ".")
+            if labels.count >= 2 {
+                let domain = labels[labels.count - 2]
+                if domain.hasPrefix("tiktokcdn") && labels[labels.count - 1] == "com" {
+                    return true
+                }
+            }
+            return false
+        case .instagram:
+            // The site, and the CDNs its media come from (`scontent-*.cdninstagram.com`, `*.fna.fbcdn.net`).
+            return isDomain("instagram.com") || isDomain("instagr.am") || isDomain("cdninstagram.com") || isDomain("fbcdn.net")
+        }
+    }
+
+    /// The post id in a full TikTok link, if it has one.
     static func itemId(in url: URL) -> String? {
-        guard let pattern = GGTikTokLinks.itemIdPattern else {
+        return GGTikTokLinks.firstGroup(GGTikTokLinks.itemIdPattern, in: url.path)
+    }
+
+    /// The shortcode in a full Instagram link, if it has one; also in a login page's `next` (where a share
+    /// link may lead a signed-out client).
+    static func instagramShortcode(in url: URL) -> String? {
+        if let code = GGTikTokLinks.firstGroup(GGTikTokLinks.shortcodePattern, in: url.path) {
+            return code
+        }
+        if let components = URLComponents(url: url, resolvingAgainstBaseURL: false), let next = components.queryItems?.first(where: { $0.name == "next" })?.value {
+            let path = next.hasPrefix("/") ? next : (URL(string: next)?.path ?? "")
+            return GGTikTokLinks.firstGroup(GGTikTokLinks.shortcodePattern, in: path.components(separatedBy: "?")[0])
+        }
+        return nil
+    }
+
+    private static func firstGroup(_ pattern: NSRegularExpression?, in string: String) -> String? {
+        guard let pattern else {
             return nil
         }
-        let path = url.path
-        let range = NSRange(path.startIndex..<path.endIndex, in: path)
-        guard let match = pattern.firstMatch(in: path, options: [], range: range), match.numberOfRanges > 1, let idRange = Range(match.range(at: 1), in: path) else {
+        let range = NSRange(string.startIndex..<string.endIndex, in: string)
+        guard let match = pattern.firstMatch(in: string, options: [], range: range), match.numberOfRanges > 1, let groupRange = Range(match.range(at: 1), in: string) else {
             return nil
         }
-        return String(path[idRange])
+        return String(string[groupRange])
     }
 
     static func link(from url: URL) -> GGTikTokLink? {
-        guard let host = url.host?.lowercased(), host == "tiktok.com" || host.hasSuffix(".tiktok.com") else {
+        guard let host = url.host?.lowercased() else {
             return nil
         }
-        if let id = GGTikTokLinks.itemId(in: url) {
-            return .item(id: id)
-        }
-        if host == "vm.tiktok.com" || host == "vt.tiktok.com" {
-            if url.path.count > 1 {
+        if host == "tiktok.com" || host.hasSuffix(".tiktok.com") {
+            if let id = GGTikTokLinks.itemId(in: url) {
+                return .item(id: id)
+            }
+            if host == "vm.tiktok.com" || host == "vt.tiktok.com" {
+                if url.path.count > 1 {
+                    return .short(url)
+                }
+                return nil
+            }
+            if url.path.lowercased().hasPrefix("/t/") && url.path.count > 3 {
                 return .short(url)
             }
             return nil
         }
-        if url.path.lowercased().hasPrefix("/t/") && url.path.count > 3 {
-            return .short(url)
+        if host == "instagram.com" || host.hasSuffix(".instagram.com") || host == "instagr.am" || host == "www.instagr.am" {
+            // A share link first: `/share/reel/<token>` would otherwise read as user «share»'s Reel.
+            if let sharePattern = GGTikTokLinks.sharePattern, sharePattern.firstMatch(in: url.path, options: [], range: NSRange(url.path.startIndex..<url.path.endIndex, in: url.path)) != nil {
+                return GGTikTokLinks.https(url).map { .instagramShare($0) }
+            }
+            if let code = GGTikTokLinks.firstGroup(GGTikTokLinks.shortcodePattern, in: url.path) {
+                return .instagram(shortcode: code)
+            }
+            return nil
         }
         return nil
+    }
+
+    private static func https(_ url: URL) -> URL? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        components.scheme = "https"
+        return components.url
     }
 
     static func link(fromString string: String) -> GGTikTokLink? {
@@ -91,36 +187,53 @@ enum GGTikTokLinks {
         return GGTikTokLinks.link(from: url)
     }
 
-    /// Every TikTok post linked in a text, in order, without repeats.
-    static func links(in text: String) -> [GGTikTokLink] {
-        guard let finder = GGTikTokLinks.finder, text.range(of: "tiktok", options: .caseInsensitive) != nil else {
+    /// The links of `sources` in a text: each match's range and the post it leads to.
+    private static func matches(in text: String, sources: Set<GGPostSource>) -> [(range: Range<String.Index>, link: GGTikTokLink)] {
+        var result: [(range: Range<String.Index>, link: GGTikTokLink)] = []
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        for source in [GGPostSource.tikTok, GGPostSource.instagram] where sources.contains(source) {
+            guard let finder = GGTikTokLinks.finder(for: source) else {
+                continue
+            }
+            for match in finder.matches(in: text, options: [], range: range) {
+                guard let matchRange = Range(match.range, in: text) else {
+                    continue
+                }
+                var candidate = String(text[matchRange])
+                var end = matchRange.upperBound
+                while let last = candidate.last, ".,;:!?)]}".contains(last) {
+                    candidate.removeLast()
+                    end = text.index(before: end)
+                }
+                if let link = GGTikTokLinks.link(fromString: candidate), link.source == source {
+                    result.append((matchRange.lowerBound ..< end, link))
+                }
+            }
+        }
+        result.sort(by: { $0.range.lowerBound < $1.range.lowerBound })
+        return result
+    }
+
+    /// Every post of `sources` linked in a text, in order, without repeats.
+    static func links(in text: String, sources: Set<GGPostSource> = [.tikTok, .instagram]) -> [GGTikTokLink] {
+        guard GGTikTokLinks.mayContainLinks(text, sources: sources) else {
             return []
         }
         var result: [GGTikTokLink] = []
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        for match in finder.matches(in: text, options: [], range: range) {
-            guard let matchRange = Range(match.range, in: text) else {
-                continue
-            }
-            var candidate = String(text[matchRange])
-            while let last = candidate.last, ".,;:!?)]}".contains(last) {
-                candidate.removeLast()
-            }
-            if let link = GGTikTokLinks.link(fromString: candidate), !result.contains(link) {
-                result.append(link)
-            }
+        for match in GGTikTokLinks.matches(in: text, sources: sources) where !result.contains(match.link) {
+            result.append(match.link)
         }
         return result
     }
 
-    /// `text` without its TikTok links: the caption of the video sent in the message's place. Spaces left
-    /// around a link collapse; nothing but the links → "".
-    static func removingLinks(from text: String) -> String {
-        guard let finder = GGTikTokLinks.finder else {
-            return text
+    /// `text` without its post links of `sources`: the caption of the video sent in the message's place.
+    /// Other links (a profile, another site) stay. Spaces left around a link collapse; nothing but the
+    /// links → "".
+    static func removingLinks(from text: String, sources: Set<GGPostSource> = [.tikTok, .instagram]) -> String {
+        var result = text
+        for match in GGTikTokLinks.matches(in: text, sources: sources).reversed() {
+            result.replaceSubrange(match.range, with: " ")
         }
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        var result = finder.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: " ")
         while result.contains("  ") {
             result = result.replacingOccurrences(of: "  ", with: " ")
         }
@@ -128,9 +241,31 @@ enum GGTikTokLinks {
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// The page that carries a post's data, whatever form the link had (a photo post's own page does
+    /// The page that carries a TikTok post's data, whatever form the link had (a photo post's own page does
     /// not have it; the same id under `/video/` does).
     static func pageURL(itemId: String) -> URL? {
         return URL(string: "https://www.tiktok.com/@_/video/" + itemId)
+    }
+
+    /// Instagram's numeric media id from a shortcode (base64 digits, most significant first). Private posts
+    /// carry 28 more characters after the shortcode proper.
+    static func instagramMediaId(shortcode: String) -> String? {
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        var code = Substring(shortcode)
+        if code.count > 28 {
+            code = code.dropLast(28)
+        }
+        var value: UInt64 = 0
+        for character in code {
+            guard let digit = alphabet.firstIndex(of: character) else {
+                return nil
+            }
+            let (shifted, overflow) = value.multipliedReportingOverflow(by: 64)
+            if overflow {
+                return nil
+            }
+            value = shifted + UInt64(digit)
+        }
+        return value == 0 ? nil : String(value)
     }
 }

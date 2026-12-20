@@ -7437,6 +7437,54 @@ public enum GGStrings {
         }
     }
 
+    public enum Instagram {
+        public enum Link {
+            /// Download from Instagram
+            public static var download: Swift.String {
+                return GGLocalization.shared.string("instagram.link.download")
+            }
+        }
+
+        public enum Menu {
+            /// Download Instagram Reels
+            public static var enable: Swift.String {
+                return GGLocalization.shared.string("instagram.menu.enable")
+            }
+
+            /// A Reel or post link you send to a chat is downloaded at once
+            public static var enableInfo: Swift.String {
+                return GGLocalization.shared.string("instagram.menu.enableInfo")
+            }
+
+            /// Works with public Reels and posts, carousels included. If a post cannot be downloaded, your message goes as written. Tapping the circle in the panel cancels ...
+            public static var footer: Swift.String {
+                return GGLocalization.shared.string("instagram.menu.footer")
+            }
+
+            /// Instagram
+            public static var header: Swift.String {
+                return GGLocalization.shared.string("instagram.menu.header")
+            }
+
+            /// instagram reels reel insta video photo download
+            public static var keywords: Swift.String {
+                return GGLocalization.shared.string("instagram.menu.keywords")
+            }
+        }
+
+        public enum Strip {
+            /// Downloading {current} of {total}
+            public static func downloadingItems(current: Swift.String, total: Swift.String) -> Swift.String {
+                return GGLocalization.shared.format("instagram.strip.downloadingItems", [("current", current), ("total", total)])
+            }
+
+            /// Instagram
+            public static var title: Swift.String {
+                return GGLocalization.shared.string("instagram.strip.title")
+            }
+        }
+    }
+
     public enum Interface {
         public enum Badge {
             /// + Picture

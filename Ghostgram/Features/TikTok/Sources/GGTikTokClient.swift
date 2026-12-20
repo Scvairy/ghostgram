@@ -7,10 +7,13 @@ import GGCore
 // out `tt_chain_token`, without which its CDN answers 403) never outlive the download. The user's
 // SOCKS5 proxy from Telegram is used when one is on.
 
+/// One entry of a photo post or an Instagram carousel: a photo, or (carousels only) a video.
 struct GGTikTokPhoto {
     let urls: [URL]
     let width: Int
     let height: Int
+    var isVideo: Bool = false
+    var duration: Double = 0.0
 }
 
 struct GGTikTokItem {
@@ -22,6 +25,7 @@ struct GGTikTokItem {
     let id: String
     let author: String?
     let media: Media
+    var source: GGPostSource = .tikTok
 }
 
 enum GGTikTokError: Error, Equatable {
@@ -36,7 +40,14 @@ enum GGTikTokError: Error, Equatable {
 }
 
 final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownloadDelegate {
-    static let referer = "https://www.tiktok.com/"
+    static func referer(_ source: GGPostSource) -> String {
+        switch source {
+        case .tikTok:
+            return "https://www.tiktok.com/"
+        case .instagram:
+            return "https://www.instagram.com/"
+        }
+    }
     private static let maxPageBytes = 8 * 1024 * 1024
     private static let maxMediaBytes: Int64 = 1024 * 1024 * 1024
 
@@ -59,17 +70,19 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
     private var downloads: [Int: DownloadHandlers] = [:]
     private var tasks: [URLSessionTask] = []
     private var isCancelled = false
+    let source: GGPostSource
 
     /// nil when a proxy that can not carry HTTP (MTProxy, WEB) is on: the job fails with `.proxy`.
-    static func make() -> GGTikTokClient? {
+    static func make(source: GGPostSource) -> GGTikTokClient? {
         let proxy = GGNetwork.shared.proxyProvider?()
         if proxy == nil, let isDirectAllowed = GGNetwork.shared.isDirectConnectionAllowedProvider, !isDirectAllowed() {
             return nil
         }
-        return GGTikTokClient(proxy: proxy)
+        return GGTikTokClient(proxy: proxy, source: source)
     }
 
-    private init(proxy: GGProxy?) {
+    private init(proxy: GGProxy?, source: GGPostSource) {
+        self.source = source
         self.delegateQueue = OperationQueue()
         self.delegateQueue.maxConcurrentOperationCount = 1
         self.delegateQueue.name = "org.ghostgram.tikTok.network"
@@ -171,12 +184,16 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
     }
 
     private func fetchText(_ url: URL, completion: @escaping (Result<(String, URL), GGTikTokError>) -> Void) {
-        guard GGTikTokLinks.isAllowedHost(url.host), url.scheme?.lowercased() == "https" else {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
+        request.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        self.fetchText(request: request, completion: completion)
+    }
+
+    private func fetchText(request: URLRequest, completion: @escaping (Result<(String, URL), GGTikTokError>) -> Void) {
+        guard let url = request.url, GGTikTokLinks.isAllowedHost(url.host, source: self.source), url.scheme?.lowercased() == "https" else {
             completion(.failure(.badLink))
             return
         }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
-        request.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         self.lock.lock()
         guard !self.isCancelled, let session = self.session else {
             self.lock.unlock()
@@ -207,15 +224,74 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
         task.resume()
     }
 
+    /// An Instagram post behind a shortcode, as Instagram's own signed-out web page loads it: the home page
+    /// gives the LSD token (and the session's cookies), then the post's GraphQL query
+    /// (`PolarisLoggedOutDesktopWWWPostRootContentQuery`) gives its media.
+    func fetchInstagramPost(shortcode: String, completion: @escaping (Result<GGTikTokItem, GGTikTokError>) -> Void) {
+        guard let mediaId = GGTikTokLinks.instagramMediaId(shortcode: shortcode), let home = URL(string: "https://www.instagram.com/"), let graphql = URL(string: "https://www.instagram.com/api/graphql") else {
+            completion(.failure(.badLink))
+            return
+        }
+        self.fetchText(home, completion: { [weak self] result in
+            guard let self else {
+                completion(.failure(.cancelled))
+                return
+            }
+            let html: String
+            switch result {
+            case let .success((text, _)):
+                html = text
+            case let .failure(error):
+                completion(.failure(error))
+                return
+            }
+            guard let lsd = GGInstagramPage.lsdToken(fromHTML: html) else {
+                completion(.failure(.parse))
+                return
+            }
+            let form: [(String, String)] = [
+                ("lsd", lsd),
+                ("fb_api_caller_class", "RelayModern"),
+                ("fb_api_req_friendly_name", "PolarisLoggedOutDesktopWWWPostRootContentQuery"),
+                ("server_timestamps", "true"),
+                ("variables", "{\"media_id\":\"\(mediaId)\"}"),
+                ("doc_id", GGInstagramPage.postQueryDocId)
+            ]
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-._~")
+            let body = form.map { name, value in
+                return name + "=" + (value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
+            }.joined(separator: "&")
+            var request = URLRequest(url: graphql, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
+            request.httpMethod = "POST"
+            request.httpBody = body.data(using: .utf8)
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+            request.setValue("936619743392459", forHTTPHeaderField: "X-IG-App-ID")
+            request.setValue(lsd, forHTTPHeaderField: "X-FB-LSD")
+            request.setValue("PolarisLoggedOutDesktopWWWPostRootContentQuery", forHTTPHeaderField: "X-FB-Friendly-Name")
+            request.setValue("https://www.instagram.com", forHTTPHeaderField: "Origin")
+            request.setValue("https://www.instagram.com/p/\(shortcode)/", forHTTPHeaderField: "Referer")
+            self.fetchText(request: request, completion: { result in
+                switch result {
+                case let .success((json, _)):
+                    completion(GGInstagramPage.item(fromJSON: json, shortcode: shortcode))
+                case let .failure(error):
+                    completion(.failure(error))
+                }
+            })
+        })
+    }
+
     /// Downloads one file to `destination` (replaced if it exists). `progress` and `completion` on the
     /// client's own queue.
     func download(_ url: URL, to destination: URL, progress: @escaping (Int64, Int64) -> Void, completion: @escaping (Result<URL, GGTikTokError>) -> Void) {
-        guard GGTikTokLinks.isAllowedHost(url.host), url.scheme?.lowercased() == "https" else {
+        guard GGTikTokLinks.isAllowedHost(url.host, source: self.source), url.scheme?.lowercased() == "https" else {
             completion(.failure(.badLink))
             return
         }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
-        request.setValue(GGTikTokClient.referer, forHTTPHeaderField: "Referer")
+        request.setValue(GGTikTokClient.referer(self.source), forHTTPHeaderField: "Referer")
         request.setValue("*/*", forHTTPHeaderField: "Accept")
         self.lock.lock()
         guard !self.isCancelled, let session = self.session else {
@@ -254,11 +330,11 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
     // MARK: - URLSessionDelegate
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        // Redirects stay on TikTok: a link that leads elsewhere is not followed.
-        if GGTikTokLinks.isAllowedHost(request.url?.host), request.url?.scheme?.lowercased() == "https" {
+        // Redirects stay on the post's site: a link that leads elsewhere is not followed.
+        if GGTikTokLinks.isAllowedHost(request.url?.host, source: self.source), request.url?.scheme?.lowercased() == "https" {
             completionHandler(request)
         } else {
-            GGLog.info("tikTok", "redirect outside TikTok refused")
+            GGLog.info("tikTok", "redirect outside the post's site refused")
             completionHandler(nil)
         }
     }
@@ -402,7 +478,7 @@ enum GGTikTokPage {
             result.append(url)
         }
         return result.filter { url in
-            if !GGTikTokLinks.isAllowedHost(url.host) || url.scheme?.lowercased() != "https" {
+            if !GGTikTokLinks.isAllowedHost(url.host, source: .tikTok) || url.scheme?.lowercased() != "https" {
                 return false
             }
             return !url.path.hasPrefix("/aweme/v1/play")
@@ -415,7 +491,7 @@ enum GGTikTokPage {
         }
         var result: [URL] = []
         for item in list {
-            if let string = item as? String, let url = URL(string: string), url.scheme?.lowercased() == "https", GGTikTokLinks.isAllowedHost(url.host) {
+            if let string = item as? String, let url = URL(string: string), url.scheme?.lowercased() == "https", GGTikTokLinks.isAllowedHost(url.host, source: .tikTok) {
                 result.append(url)
             }
         }

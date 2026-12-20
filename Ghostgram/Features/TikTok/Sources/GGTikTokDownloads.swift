@@ -31,9 +31,12 @@ struct GGTikTokJobSnapshot: Equatable {
 
     let id: Int64
     let peerId: EnginePeer.Id?
+    let source: GGPostSource
     let state: State
     let author: String?
     let isPhotos: Bool
+    /// An Instagram carousel with videos among its photos.
+    let hasVideos: Bool
     let fileCount: Int
     /// The post went to the chat.
     let isSent: Bool
@@ -134,10 +137,9 @@ final class GGTikTokDownloads {
     /// Starts a job for every post linked in `text` (a message the user sends from the composer, the link
     /// itself is sent as usual) that has no job yet (main thread). The post goes to Photos as the setting says;
     /// the strip offers «Отправить».
-    func start(text: String, context: AccountContext, peerId: EnginePeer.Id?, threadId: Int64?) {
-        let saveToPhotos = GGTikTokSettings.saveToPhotos.value
-        for link in GGTikTokLinks.links(in: text) {
-            self.start(link: link, context: context, peerId: peerId, threadId: threadId, autoSend: false, saveToPhotos: saveToPhotos)
+    func start(links: [GGTikTokLink], context: AccountContext, peerId: EnginePeer.Id?, threadId: Int64?) {
+        for link in links {
+            self.start(link: link, context: context, peerId: peerId, threadId: threadId, autoSend: false, saveToPhotos: GGTikTokSettings.savesToPhotos(for: link.source))
         }
     }
 
@@ -146,10 +148,9 @@ final class GGTikTokDownloads {
     /// without the links) and the reply; a post that cannot be downloaded sends `text` as it was.
     func startInPlaceOfMessage(links: [GGTikTokLink], text: String, caption: String, context: AccountContext, peerId: EnginePeer.Id, threadId: Int64?, replyToMessageId: EngineMessage.Id?) {
         assert(Thread.isMainThread)
-        let saveToPhotos = GGTikTokSettings.saveToPhotos.value
         for (index, link) in links.enumerated() {
             // Always a job of its own: the same post sent again, or to another chat, goes again.
-            let job = Job(id: self.nextId, link: link, accountPeerId: context.account.peerId, peerId: peerId, threadId: threadId, autoSend: true, saveToPhotos: saveToPhotos, context: context)
+            let job = Job(id: self.nextId, link: link, accountPeerId: context.account.peerId, peerId: peerId, threadId: threadId, autoSend: true, saveToPhotos: GGTikTokSettings.savesToPhotos(for: link.source), context: context)
             self.nextId += 1
             if index == 0 {
                 job.caption = caption
@@ -166,7 +167,7 @@ final class GGTikTokDownloads {
     /// знака» in a link's menu is an explicit download: Photos, and «Отправить» in the strip.
     func start(link: GGTikTokLink, context: AccountContext, peerId: EnginePeer.Id?, threadId: Int64?, autoSend: Bool = false, saveToPhotos: Bool = true) {
         assert(Thread.isMainThread)
-        guard GGTikTokSettings.isEnabled.value else {
+        guard GGTikTokSettings.isEnabled(for: link.source) else {
             return
         }
         if let existing = self.jobs.first(where: { $0.link == link && $0.accountPeerId == context.account.peerId }) {
@@ -236,40 +237,39 @@ final class GGTikTokDownloads {
             guard let file = job.files.first else {
                 return false
             }
-            let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value
-            let randomId = Int64.random(in: Int64.min ... Int64.max)
-            let resource = LocalFileMediaResource(fileId: randomId, size: size)
-            context.engine.resources.copyResourceData(id: EngineMediaResource.Id(resource.id), fromTempPath: file.path)
-            var attributes: [TelegramMediaFileAttribute] = [.FileName(fileName: "tiktok-\(item.id).mp4")]
-            if width > 0 && height > 0 {
-                attributes.insert(.Video(duration: duration, size: PixelDimensions(width: Int32(width), height: Int32(height)), flags: [], preloadSize: nil, coverTime: nil, videoCodec: nil), at: 0)
-            }
-            let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: randomId), partialReference: nil, resource: resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: size, attributes: attributes, alternativeRepresentations: [])
+            let media = GGTikTokDownloads.videoMedia(file: file, fileName: "\(GGTikTokDownloads.filePrefix(item.source))-\(item.id).mp4", width: width, height: height, duration: duration, context: context)
             messages.append(.message(text: job.caption, attributes: [], inlineStickers: [:], mediaReference: .standalone(media: media), threadId: threadId, replyToMessageId: job.replyToMessageId.map { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
         case let .photos(photos):
             var groupingKey = Int64.random(in: Int64.min ... Int64.max)
             for (index, file) in job.files.enumerated() {
-                guard let data = try? Data(contentsOf: file) else {
-                    continue
-                }
                 if index > 0 && index % 10 == 0 {
                     groupingKey = Int64.random(in: Int64.min ... Int64.max)
                 }
-                // The file's own size first: a photo that failed to download shifts the indices.
-                var dimensions = CGSize()
-                if let image = UIImage(data: data) {
-                    dimensions = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
-                } else if index < photos.count, photos[index].width > 0, photos[index].height > 0 {
-                    dimensions = CGSize(width: photos[index].width, height: photos[index].height)
+                // The entry a file is of, by its name: an entry that failed to download shifts the indices.
+                let entry = GGTikTokDownloads.entryIndex(of: file).flatMap { $0 < photos.count ? photos[$0] : nil }
+                let media: Media
+                if GGTikTokDownloads.isVideoFile(file) {
+                    media = GGTikTokDownloads.videoMedia(file: file, fileName: "\(GGTikTokDownloads.filePrefix(item.source))-\(item.id)-\(index + 1).mp4", width: entry?.width ?? 0, height: entry?.height ?? 0, duration: entry?.duration ?? 0.0, context: context)
+                } else {
+                    guard let data = try? Data(contentsOf: file) else {
+                        continue
+                    }
+                    // The file's own size first.
+                    var dimensions = CGSize()
+                    if let image = UIImage(data: data) {
+                        dimensions = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+                    } else if let entry, entry.width > 0, entry.height > 0 {
+                        dimensions = CGSize(width: entry.width, height: entry.height)
+                    }
+                    if dimensions.width <= 0.0 || dimensions.height <= 0.0 {
+                        continue
+                    }
+                    let randomId = Int64.random(in: Int64.min ... Int64.max)
+                    let resource = LocalFileMediaResource(fileId: randomId, size: Int64(data.count))
+                    context.engine.resources.storeResourceData(id: EngineMediaResource.Id(resource.id), data: data, synchronous: true)
+                    let representation = TelegramMediaImageRepresentation(dimensions: PixelDimensions(dimensions), resource: resource, progressiveSizes: [], immediateThumbnailData: nil)
+                    media = TelegramMediaImage(imageId: EngineMedia.Id(namespace: Namespaces.Media.LocalImage, id: randomId), representations: [representation], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
                 }
-                if dimensions.width <= 0.0 || dimensions.height <= 0.0 {
-                    continue
-                }
-                let randomId = Int64.random(in: Int64.min ... Int64.max)
-                let resource = LocalFileMediaResource(fileId: randomId, size: Int64(data.count))
-                context.engine.resources.storeResourceData(id: EngineMediaResource.Id(resource.id), data: data, synchronous: true)
-                let representation = TelegramMediaImageRepresentation(dimensions: PixelDimensions(dimensions), resource: resource, progressiveSizes: [], immediateThumbnailData: nil)
-                let media = TelegramMediaImage(imageId: EngineMedia.Id(namespace: Namespaces.Media.LocalImage, id: randomId), representations: [representation], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
                 // The caption and the reply go with the first photo, as Telegram sends an album.
                 let isFirst = messages.isEmpty
                 messages.append(.message(text: isFirst ? job.caption : "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: media), threadId: threadId, replyToMessageId: isFirst ? job.replyToMessageId.map { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) } : nil, replyToStoryId: nil, localGroupingKey: job.files.count > 1 ? groupingKey : nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
@@ -291,10 +291,45 @@ final class GGTikTokDownloads {
         return true
     }
 
+    private static func filePrefix(_ source: GGPostSource) -> String {
+        switch source {
+        case .tikTok:
+            return "tiktok"
+        case .instagram:
+            return "instagram"
+        }
+    }
+
+    static func isVideoFile(_ file: URL) -> Bool {
+        return file.pathExtension.lowercased() == "mp4"
+    }
+
+    /// `photo-3.jpg` / `video-3.mp4` → 2.
+    static func entryIndex(of file: URL) -> Int? {
+        let name = file.deletingPathExtension().lastPathComponent
+        guard let dash = name.lastIndex(of: "-"), let number = Int(name[name.index(after: dash)...]), number > 0 else {
+            return nil
+        }
+        return number - 1
+    }
+
+    /// A downloaded MP4 as a video of a message to send (Telegram's own upload takes it from here).
+    private static func videoMedia(file: URL, fileName: String, width: Int, height: Int, duration: Double, context: AccountContext) -> TelegramMediaFile {
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value
+        let randomId = Int64.random(in: Int64.min ... Int64.max)
+        let resource = LocalFileMediaResource(fileId: randomId, size: size)
+        context.engine.resources.copyResourceData(id: EngineMediaResource.Id(resource.id), fromTempPath: file.path)
+        var attributes: [TelegramMediaFileAttribute] = [.FileName(fileName: fileName)]
+        if width > 0 && height > 0 {
+            attributes.insert(.Video(duration: duration, size: PixelDimensions(width: Int32(width), height: Int32(height)), flags: [], preloadSize: nil, coverTime: nil, videoCodec: nil), at: 0)
+        }
+        return TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: randomId), partialReference: nil, resource: resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: size, attributes: attributes, alternativeRepresentations: [])
+    }
+
     // MARK: - Running
 
     private func run(_ job: Job) {
-        guard let client = GGTikTokClient.make() else {
+        guard let client = GGTikTokClient.make(source: job.link.source) else {
             job.state = .failed(.proxy)
             self.publish()
             return
@@ -327,6 +362,26 @@ final class GGTikTokDownloads {
                     }
                 }
             })
+        case let .instagram(shortcode):
+            self.fetchInstagramPost(jobId: jobId, client: client, shortcode: shortcode)
+        case let .instagramShare(url):
+            client.resolveShortLink(url, completion: { [weak self] result in
+                Queue.mainQueue().async {
+                    guard let self, self.isCurrent(jobId: jobId, client: client) else {
+                        return
+                    }
+                    switch result {
+                    case let .success(finalURL):
+                        if let shortcode = GGTikTokLinks.instagramShortcode(in: finalURL) {
+                            self.fetchInstagramPost(jobId: jobId, client: client, shortcode: shortcode)
+                        } else {
+                            self.fail(jobId: jobId, error: .badLink)
+                        }
+                    case let .failure(error):
+                        self.fail(jobId: jobId, error: error)
+                    }
+                }
+            })
         }
     }
 
@@ -343,21 +398,32 @@ final class GGTikTokDownloads {
 
     private func fetchItem(jobId: Int64, client: GGTikTokClient, itemId: String) {
         client.fetchItem(id: itemId, completion: { [weak self] result in
-            Queue.mainQueue().async {
-                guard let self, self.isCurrent(jobId: jobId, client: client), let job = self.job(jobId) else {
-                    return
-                }
-                switch result {
-                case let .success(item):
-                    job.item = item
-                    job.state = .downloading(progress: 0.0)
-                    self.publish()
-                    self.download(jobId: jobId, client: client, item: item)
-                case let .failure(error):
-                    self.fail(jobId: jobId, error: error)
-                }
-            }
+            self?.receiveItem(jobId: jobId, client: client, result: result)
         })
+    }
+
+    private func fetchInstagramPost(jobId: Int64, client: GGTikTokClient, shortcode: String) {
+        client.fetchInstagramPost(shortcode: shortcode, completion: { [weak self] result in
+            self?.receiveItem(jobId: jobId, client: client, result: result)
+        })
+    }
+
+    /// The post's data arrived (on the client's queue).
+    private func receiveItem(jobId: Int64, client: GGTikTokClient, result: Result<GGTikTokItem, GGTikTokError>) {
+        Queue.mainQueue().async { [weak self] in
+            guard let self, self.isCurrent(jobId: jobId, client: client), let job = self.job(jobId) else {
+                return
+            }
+            switch result {
+            case let .success(item):
+                job.item = item
+                job.state = .downloading(progress: 0.0)
+                self.publish()
+                self.download(jobId: jobId, client: client, item: item)
+            case let .failure(error):
+                self.fail(jobId: jobId, error: error)
+            }
+        }
     }
 
     private func download(jobId: Int64, client: GGTikTokClient, item: GGTikTokItem) {
@@ -399,7 +465,8 @@ final class GGTikTokDownloads {
             return
         }
         let total = Double(photos.count)
-        let urls = photos[index].urls.sorted(by: { lhs, rhs in
+        let entry = photos[index]
+        let urls = entry.isVideo ? entry.urls : entry.urls.sorted(by: { lhs, rhs in
             // JPEG first: Photos and every chat client take it.
             let lhsJpeg = lhs.absoluteString.lowercased().contains(".jpeg") || lhs.absoluteString.lowercased().contains(".jpg")
             let rhsJpeg = rhs.absoluteString.lowercased().contains(".jpeg") || rhs.absoluteString.lowercased().contains(".jpg")
@@ -408,7 +475,7 @@ final class GGTikTokDownloads {
         if let job = self.job(jobId) {
             job.currentPhoto = index + 1
         }
-        self.downloadFirst(of: urls, client: client, to: directory.appendingPathComponent("photo-\(index + 1).jpg"), progress: { [weak self] written, expected in
+        self.downloadFirst(of: urls, client: client, to: directory.appendingPathComponent(entry.isVideo ? "video-\(index + 1).mp4" : "photo-\(index + 1).jpg"), progress: { [weak self] written, expected in
             Queue.mainQueue().async {
                 let fraction = expected > 0 ? min(1.0, Double(written) / Double(expected)) : 0.0
                 self?.updateProgress(jobId: jobId, client: client, progress: (Double(index) + fraction) / total, written: 0, expected: 0)
@@ -428,7 +495,7 @@ final class GGTikTokDownloads {
                         return
                     }
                     // One photo that failed does not lose the others.
-                    GGLog.warning("tikTok", "a photo of a post failed")
+                    GGLog.warning("tikTok", "an entry of a post failed")
                 }
                 self.downloadPhotos(photos, index: index + 1, files: files, jobId: jobId, client: client, directory: directory)
             }
@@ -535,7 +602,7 @@ final class GGTikTokDownloads {
         let save: () -> Void = {
             PHPhotoLibrary.shared().performChanges({
                 for file in files {
-                    if isVideo {
+                    if isVideo || GGTikTokDownloads.isVideoFile(file) {
                         let _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file)
                     } else {
                         let _ = PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: file)
@@ -568,6 +635,7 @@ final class GGTikTokDownloads {
     private func publish() {
         self.snapshotsPromise.set(self.jobs.map { job -> GGTikTokJobSnapshot in
             var isPhotos = false
+            var hasVideos = false
             var count = 0
             if let item = job.item {
                 switch item.media {
@@ -575,10 +643,11 @@ final class GGTikTokDownloads {
                     count = 1
                 case let .photos(photos):
                     isPhotos = true
+                    hasVideos = photos.contains(where: { $0.isVideo })
                     count = photos.count
                 }
             }
-            return GGTikTokJobSnapshot(id: job.id, peerId: job.peerId, state: job.state, author: job.item?.author, isPhotos: isPhotos, fileCount: count, isSent: job.isSent, savesToPhotos: job.saveToPhotos, sentLinkInstead: job.sentLinkInstead, downloadedBytes: job.downloadedBytes, totalBytes: job.totalBytes, currentPhoto: job.currentPhoto)
+            return GGTikTokJobSnapshot(id: job.id, peerId: job.peerId, source: job.link.source, state: job.state, author: job.item?.author, isPhotos: isPhotos, hasVideos: hasVideos, fileCount: count, isSent: job.isSent, savesToPhotos: job.saveToPhotos, sentLinkInstead: job.sentLinkInstead, downloadedBytes: job.downloadedBytes, totalBytes: job.totalBytes, currentPhoto: job.currentPhoto)
         })
     }
 

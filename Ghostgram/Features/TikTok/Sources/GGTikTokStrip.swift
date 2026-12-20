@@ -74,12 +74,20 @@ final class GGTikTokStrip: GGChatOverlay {
             }
         }
 
-        self.disposable.set((combineLatest(GGTikTokDownloads.shared.snapshots, GGTikTokSettings.isEnabled.signal)
-        |> deliverOnMainQueue).start(next: { [weak self] snapshots, enabled in
+        self.disposable.set((combineLatest(GGTikTokDownloads.shared.snapshots, GGTikTokSettings.isEnabled.signal, GGInstagramSettings.isEnabled.signal)
+        |> deliverOnMainQueue).start(next: { [weak self] snapshots, tikTokEnabled, instagramEnabled in
             guard let self else {
                 return
             }
-            self.snapshots = enabled ? snapshots : []
+            // A site switched off takes its jobs off the strip.
+            self.snapshots = snapshots.filter { snapshot in
+                switch snapshot.source {
+                case .tikTok:
+                    return tikTokEnabled
+                case .instagram:
+                    return instagramEnabled
+                }
+            }
             self.refresh(animated: true)
         }))
     }
@@ -105,7 +113,13 @@ final class GGTikTokStrip: GGChatOverlay {
             return
         }
         let otherCount = self.snapshots.filter { $0.peerId == nil || $0.peerId == self.peerId }.count - 1
-        var title = GGStrings.TikTok.Strip.title
+        var title: String
+        switch job.source {
+        case .tikTok:
+            title = GGStrings.TikTok.Strip.title
+        case .instagram:
+            title = GGStrings.Instagram.Strip.title
+        }
         if let author = job.author, !author.isEmpty {
             title += " · " + (author.hasPrefix("@") ? author : "@" + author)
         }
@@ -121,7 +135,9 @@ final class GGTikTokStrip: GGChatOverlay {
             subtitle = GGStrings.TikTok.Strip.resolving
             status = .progress(nil)
         case let .downloading(value):
-            if job.isPhotos && job.fileCount > 1 {
+            if job.isPhotos && job.fileCount > 1 && job.hasVideos {
+                subtitle = GGStrings.Instagram.Strip.downloadingItems(current: "\(max(1, job.currentPhoto))", total: "\(job.fileCount)")
+            } else if job.isPhotos && job.fileCount > 1 {
                 subtitle = GGStrings.TikTok.Strip.downloadingPhotos(current: "\(max(1, job.currentPhoto))", total: "\(job.fileCount)")
             } else if job.totalBytes > 0 {
                 subtitle = GGStrings.TikTok.Strip.downloadingBytes(done: GGTikTokStrip.bytes(job.downloadedBytes), total: GGTikTokStrip.bytes(job.totalBytes))
