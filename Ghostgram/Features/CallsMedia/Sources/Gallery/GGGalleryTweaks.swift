@@ -38,8 +38,8 @@ enum GGGalleryTweaks {
             }
             return []
         })
-        GGGalleryHooks.classicPlayerControls.register({ _ in
-            return GGCallsMediaSettings.classicPlayer.value
+        GGGalleryHooks.compactPlayerControls.register({ _ in
+            return GGCallsMediaSettings.compactPlayer.value
         })
     }
 
