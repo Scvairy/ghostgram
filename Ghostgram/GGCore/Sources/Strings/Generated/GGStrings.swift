@@ -6028,6 +6028,26 @@ public enum GGStrings {
                 return GGLocalization.shared.string("extras.menu.noRecordTooltipInfo")
             }
 
+            /// Open in X (Twitter)
+            public static var openXApp: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openXApp")
+            }
+
+            /// Open posts and profiles directly in the X app
+            public static var openXAppInfo: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openXAppInfo")
+            }
+
+            /// Open in YouTube
+            public static var openYouTubeApp: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openYouTubeApp")
+            }
+
+            /// Open YouTube and youtu.be links directly in the app
+            public static var openYouTubeAppInfo: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openYouTubeAppInfo")
+            }
+
             /// QR Login Always
             public static var qrLoginAlways: Swift.String {
                 return GGLocalization.shared.string("extras.menu.qrLoginAlways")

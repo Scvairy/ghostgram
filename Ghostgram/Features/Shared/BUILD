@@ -37,6 +37,7 @@ filegroup(
 swift_test(
     name = "GGFeaturesSharedTests",
     srcs = [
+        "Sources/Extras/GGAppLinks.swift",
         "Sources/GhostMode/GGSendDelaySeconds.swift",
         "Sources/Messages/GGScrollToNextMerge.swift",
     ] + glob([
