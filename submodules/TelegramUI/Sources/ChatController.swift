@@ -6572,6 +6572,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             if let strongSelf = self {
                 if strongSelf.audioRecorderValue !== audioRecorder {
                     strongSelf.audioRecorderValue = audioRecorder
+                    GGRecordingRecovery.voiceRecorderChanged(audioRecorder, chat: strongSelf) // GHOST: recovery after a crash
                     strongSelf.lockOrientation = audioRecorder != nil
                     
                     strongSelf.updateChatPresentationInterfaceState(animated: true, interactive: true, {
@@ -6621,6 +6622,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 if strongSelf.videoRecorderValue !== videoRecorder {
                     let previousVideoRecorderValue = strongSelf.videoRecorderValue
                     strongSelf.videoRecorderValue = videoRecorder
+                    // GHOST: the round video camera closed: its video was sent, saved or thrown away (GGRecordingRecovery)
+                    if videoRecorder == nil {
+                        GGRecordingRecovery.videoRecorderEnded()
+                    }
                     
                     strongSelf.updateChatPresentationInterfaceState(animated: true, interactive: true, {
                         $0.updatedInputTextPanelState { panelState in

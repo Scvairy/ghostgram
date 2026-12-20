@@ -70,6 +70,8 @@ enum GGExtrasMenu {
         GGMenuRegistry.register(toggle("extras.linkMenuShare", section: links, order: 200, setting: GGExtrasSettings.linkMenuShare, title: { GGStrings.Extras.Menu.linkMenuShare }, subtitle: { GGStrings.Extras.Menu.linkMenuShareInfo }))
         GGMenuRegistry.register(toggle("extras.bioLinks", section: links, order: 300, setting: GGExtrasSettings.bioLinks, title: { GGStrings.Extras.Menu.bioLinks }, subtitle: { GGStrings.Extras.Menu.bioLinksInfo }))
         GGMenuRegistry.register(toggle("extras.moreBrowsers", section: links, order: 400, setting: GGExtrasSettings.moreBrowsers, title: { GGStrings.Extras.Menu.moreBrowsers }, subtitle: { GGStrings.Extras.Menu.moreBrowsersInfo }))
+        GGMenuRegistry.register(toggle("extras.openYouTubeApp", section: links, order: 410, setting: GGExtrasSettings.openYouTubeApp, title: { GGStrings.Extras.Menu.openYouTubeApp }, subtitle: { GGStrings.Extras.Menu.openYouTubeAppInfo }))
+        GGMenuRegistry.register(toggle("extras.openXApp", section: links, order: 420, setting: GGExtrasSettings.openXApp, title: { GGStrings.Extras.Menu.openXApp }, subtitle: { GGStrings.Extras.Menu.openXAppInfo }))
         GGMenuRegistry.register(toggle("extras.systemShareSheet", section: links, order: 500, setting: GGExtrasSettings.systemShareSheet, title: { GGStrings.Extras.Menu.systemShareSheet }, subtitle: { GGStrings.Extras.Menu.systemShareSheetInfo }))
         GGMenuRegistry.register(toggle("extras.hideRepostToStory", section: links, order: 600, setting: GGExtrasSettings.hideRepostToStory, title: { GGStrings.Extras.Menu.hideRepostToStory }, subtitle: { GGStrings.Extras.Menu.hideRepostToStoryInfo }))
 

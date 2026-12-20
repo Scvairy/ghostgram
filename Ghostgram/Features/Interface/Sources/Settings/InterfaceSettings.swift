@@ -1,5 +1,6 @@
 import Foundation
 import GGCore
+import GGHooks
 
 // Every setting of the Interface zone (chat list, folders, tab bar, input panel, icons, the
 // Settings tab), declared once. Defaults live here and nowhere else; user toggles are off.
@@ -248,6 +249,9 @@ enum InterfaceSettings {
         let _ = InterfaceSettings.allChatsTitle
         let _ = InterfaceSettings.rememberLastFolder
         let _ = InterfaceSettings.keepReadChats
+        let _ = GGSessionSettings.restore
+        let _ = GGSessionSettings.lifetime
+        let _ = GGSessionSettings.recoverRecordings
         let _ = InterfaceSettings.lastFolder
         let _ = InterfaceSettings.folderBarHeightOffset
 

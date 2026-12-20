@@ -95,6 +95,8 @@ swift_library(
         "//Ghostgram/Features/Appearance:GGAppearanceSettings",
         # GHOST: Swiftgram-parity points imported by OpenUrl and the link menu (W5-SG)
         "//Ghostgram/Features/Extras:GGExtrasHooks",
+        # GHOST: the round video recovery journal (GGRecordingRecovery)
+        "//Ghostgram/Features/CameraMasks:GGCameraPipeline",
         "//submodules/CrashReporting:CrashReporting",
         "//third-party/recaptcha:RecaptchaEnterprise",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",

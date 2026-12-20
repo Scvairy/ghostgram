@@ -400,6 +400,13 @@ private func openCheckedExternalUrl(context: AccountContext, urlContext: OpenURL
         return
     }
     
+    // GHOST: sideloaded apps can register URL schemes even when universal links fail.
+    if let link = GGAppLinks.deepLink(for: canonicalUrl, youtube: GGExtrasSettings.openYouTubeApp.value, twitter: GGExtrasSettings.openXApp.value),
+       context.sharedContext.applicationBindings.canOpenUrl(link.absoluteString) {
+        context.sharedContext.applicationBindings.openUrl(link.absoluteString)
+        return
+    }
+
     if canonicalUrl.scheme == "mailto" {
         context.sharedContext.applicationBindings.openUrl(url)
         return

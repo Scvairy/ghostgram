@@ -6045,6 +6045,26 @@ public enum GGStrings {
                 return GGLocalization.shared.string("extras.menu.noRecordTooltipInfo")
             }
 
+            /// Open in X (Twitter)
+            public static var openXApp: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openXApp")
+            }
+
+            /// Open posts and profiles directly in the X app
+            public static var openXAppInfo: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openXAppInfo")
+            }
+
+            /// Open in YouTube
+            public static var openYouTubeApp: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openYouTubeApp")
+            }
+
+            /// Open YouTube and youtu.be links directly in the app
+            public static var openYouTubeAppInfo: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openYouTubeAppInfo")
+            }
+
             /// QR Login Always
             public static var qrLoginAlways: Swift.String {
                 return GGLocalization.shared.string("extras.menu.qrLoginAlways")
@@ -8533,6 +8553,16 @@ public enum GGStrings {
                 return GGLocalization.shared.string("interface.menu.reactionsHeader")
             }
 
+            /// Recover Unsent Recordings
+            public static var recoverRecordings: Swift.String {
+                return GGLocalization.shared.string("interface.menu.recoverRecordings")
+            }
+
+            /// A voice or video message that couldn't be sent because the app froze or crashed while recording comes back at the next launch
+            public static var recoverRecordingsInfo: Swift.String {
+                return GGLocalization.shared.string("interface.menu.recoverRecordingsInfo")
+            }
+
             /// Open the Last Folder
             public static var rememberLastFolder: Swift.String {
                 return GGLocalization.shared.string("interface.menu.rememberLastFolder")
@@ -8581,6 +8611,41 @@ public enum GGStrings {
             /// A small author avatar before the text
             public static var senderAvatarsInfo: Swift.String {
                 return GGLocalization.shared.string("interface.menu.senderAvatarsInfo")
+            }
+
+            /// Session
+            public static var sessionHeader: Swift.String {
+                return GGLocalization.shared.string("interface.menu.sessionHeader")
+            }
+
+            /// Restore Within
+            public static var sessionLifetime: Swift.String {
+                return GGLocalization.shared.string("interface.menu.sessionLifetime")
+            }
+
+            /// 1 day
+            public static var sessionLifetimeDay: Swift.String {
+                return GGLocalization.shared.string("interface.menu.sessionLifetimeDay")
+            }
+
+            /// 1 hour
+            public static var sessionLifetimeHour: Swift.String {
+                return GGLocalization.shared.string("interface.menu.sessionLifetimeHour")
+            }
+
+            /// {value} min
+            public static func sessionLifetimeMinutes(value: Swift.String) -> Swift.String {
+                return GGLocalization.shared.format("interface.menu.sessionLifetimeMinutes", [("value", value)])
+            }
+
+            /// Restore After Relaunch
+            public static var sessionRestore: Swift.String {
+                return GGLocalization.shared.string("interface.menu.sessionRestore")
+            }
+
+            /// Reopens the tab, folder, chats and profiles you had open when the app is launched again soon after it stopped, such as after an update
+            public static var sessionRestoreInfo: Swift.String {
+                return GGLocalization.shared.string("interface.menu.sessionRestoreInfo")
             }
 
             /// Hide or reorder Telegram's items
@@ -8838,6 +8903,53 @@ public enum GGStrings {
             /// The set returns to 👍 👎 ❤ 🔥 🥳 😱 😢.
             public static var resetText: Swift.String {
                 return GGLocalization.shared.string("interface.reactions.resetText")
+            }
+        }
+
+        public enum Recovery {
+            /// Discard
+            public static var discard: Swift.String {
+                return GGLocalization.shared.string("interface.recovery.discard")
+            }
+
+            /// Open
+            public static var `open`: Swift.String {
+                return GGLocalization.shared.string("interface.recovery.open")
+            }
+
+            /// Couldn't save to Photos
+            public static var saveFailed: Swift.String {
+                return GGLocalization.shared.string("interface.recovery.saveFailed")
+            }
+
+            /// Save to Photos
+            public static var saveToPhotos: Swift.String {
+                return GGLocalization.shared.string("interface.recovery.saveToPhotos")
+            }
+
+            /// Saved to Photos
+            public static var saved: Swift.String {
+                return GGLocalization.shared.string("interface.recovery.saved")
+            }
+
+            /// Send
+            public static var send: Swift.String {
+                return GGLocalization.shared.string("interface.recovery.send")
+            }
+
+            /// A video message ({duration}) for {chat} was being recorded when the app stopped.
+            public static func videoText(duration: Swift.String, chat: Swift.String) -> Swift.String {
+                return GGLocalization.shared.format("interface.recovery.videoText", [("duration", duration), ("chat", chat)])
+            }
+
+            /// Unsent Video Message
+            public static var videoTitle: Swift.String {
+                return GGLocalization.shared.string("interface.recovery.videoTitle")
+            }
+
+            /// Unsent voice message ({duration}) is back as a draft in {chat}
+            public static func voiceRecovered(duration: Swift.String, chat: Swift.String) -> Swift.String {
+                return GGLocalization.shared.format("interface.recovery.voiceRecovered", [("duration", duration), ("chat", chat)])
             }
         }
 

@@ -241,6 +241,7 @@ extension ChatControllerImpl {
                     }
                     self.resumeMediaRecorder()
                 }
+                GGRecordingRecovery.videoRecorderWillStart(chat: self) // GHOST: recovery after a crash
                 self.videoRecorder.set(.single(controller))
             }
         }

@@ -631,6 +631,10 @@ final class VideoRecorder {
             return
         }
         assetWriter.shouldOptimizeForNetworkUse = false
+        // GHOST: movie fragments, so a round video cut off by a crash can be recovered (GGRoundVideoRecoveryJournal)
+        if GGRoundVideoRecoveryJournal.shared.isActive {
+            assetWriter.movieFragmentInterval = GGRoundVideoRecoveryJournal.fragmentInterval
+        }
 
         let compressionProperties: [String: Any] = [
             AVVideoAverageBitRateKey: self.ggRecording.bitrate(defaultKbps: 1200), // GHOST: bitrate setting

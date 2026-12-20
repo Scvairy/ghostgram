@@ -39,6 +39,8 @@ public enum GGExtrasSettings {
     public static let bioLinks = GGSetting<Bool>("extras.bioLinks", default: true)
     /// «Safari в приложении» and «Системный браузер» in Telegram's «Браузер» settings.
     public static let moreBrowsers = GGSetting<Bool>("extras.moreBrowsers", default: true)
+    public static let openYouTubeApp = GGSetting<Bool>("extras.openYouTubeApp", default: false)
+    public static let openXApp = GGSetting<Bool>("extras.openXApp", default: false)
     /// Every «Поделиться» opens the iOS share sheet at once (where the content may leave the app).
     public static let systemShareSheet = GGSetting<Bool>("extras.systemShareSheet", default: false)
     /// No «В историю» tile in the share sheet.
@@ -106,6 +108,8 @@ public enum GGExtrasSettings {
         let _ = GGExtrasSettings.linkMenuShare
         let _ = GGExtrasSettings.bioLinks
         let _ = GGExtrasSettings.moreBrowsers
+        let _ = GGExtrasSettings.openYouTubeApp
+        let _ = GGExtrasSettings.openXApp
         let _ = GGExtrasSettings.systemShareSheet
         let _ = GGExtrasSettings.hideRepostToStory
         let _ = GGExtrasSettings.selectionPanelButtons
