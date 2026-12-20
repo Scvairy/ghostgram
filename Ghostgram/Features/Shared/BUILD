@@ -40,6 +40,7 @@ swift_test(
         "Sources/Extras/GGVideoControls.swift",
         "Sources/GhostMode/GGSendDelaySeconds.swift",
         "Sources/Messages/GGScrollToNextMerge.swift",
+        "Sources/Extras/GGVideoSpeedHold.swift",
     ] + glob([
         "Tests/**/*.swift",
     ]),

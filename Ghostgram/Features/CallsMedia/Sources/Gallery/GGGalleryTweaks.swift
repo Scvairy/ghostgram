@@ -22,6 +22,9 @@ enum GGGalleryTweaks {
         GGGalleryHooks.animatedPlayerControls.register({ _ in
             return GGCallsMediaSettings.gifControls.value
         })
+        GGGalleryHooks.videoSpeedLock.register({ _ in
+            return GGCallsMediaSettings.videoSpeedLock.value
+        })
         GGGalleryHooks.menuItems.register({ menuContext in
             guard let message = menuContext.message else {
                 return []

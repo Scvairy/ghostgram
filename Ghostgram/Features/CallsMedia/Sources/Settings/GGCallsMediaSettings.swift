@@ -77,6 +77,7 @@ enum GGCallsMediaSettings {
 
     // MARK: Gallery
 
+    static let videoSpeedLock = GGSetting<Bool>("gallery.videoSpeedLock", default: false)
     /// On by default: Swiftgram adds both items always (W6-SGD, owner's decision 2026-10-29).
     static let copyPhotoItem = GGSetting<Bool>("gallery.copyPhoto", default: true)
     static let airPlayItem = GGSetting<Bool>("gallery.airPlay", default: true)
@@ -113,6 +114,7 @@ enum GGCallsMediaSettings {
         let _ = GGCallsMediaSettings.photoQuality
         let _ = GGCallsMediaSettings.largePhotos
 
+        let _ = GGCallsMediaSettings.videoSpeedLock
         let _ = GGCallsMediaSettings.copyPhotoItem
         let _ = GGCallsMediaSettings.airPlayItem
         let _ = GGCallsMediaSettings.compactPlayer
