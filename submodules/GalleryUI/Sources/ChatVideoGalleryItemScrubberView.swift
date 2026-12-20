@@ -51,6 +51,11 @@ final class ChatVideoGalleryItemScrubberView: UIView {
     private var currentLeftString: String?
     private var currentRightString: String?
     
+    // GHOST: the compact footer moves its chapter or download label to the header.
+    var ggHeaderInfo: String { self.infoNode.attributedText?.string ?? "" }
+    var ggTrackFrame: CGRect { self.scrubberNode.frame.offsetBy(dx: self.frame.minX, dy: self.frame.minY) }
+    var ggInline = false
+
     var hasVisibleInfo: Bool {
         if let attributedText = self.infoNode.attributedText, !attributedText.string.isEmpty {
             return true
@@ -479,7 +484,7 @@ final class ChatVideoGalleryItemScrubberView: UIView {
         let infoSize = self.infoNode.measure(infoConstrainedSize)
         self.infoNode.bounds = CGRect(origin: CGPoint(), size: infoSize)
         transition.setPosition(view: self.infoNode.view, position: CGPoint(x: size.width / 2.0, y: yOffset + infoOffset + infoSize.height / 2.0))
-        self.infoNode.alpha = self.isCollapsed == false ? 1.0 : 0.0
+        self.infoNode.alpha = !self.ggInline && self.isCollapsed == false ? 1.0 : 0.0 // GHOST: avoid duplicating the header
         
         var scrubberFrame = CGRect(origin: CGPoint(x: scrubberLeftInset, y: yOffset + 15.0), size: CGSize(width: size.width - leftInset - rightInset - scrubberLeftInset - scrubberRightInset, height: scrubberHeight))
         if isCollapsed {
