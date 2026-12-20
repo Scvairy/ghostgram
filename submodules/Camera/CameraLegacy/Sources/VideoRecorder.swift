@@ -5,6 +5,7 @@ import Camera
 import CoreImage
 import SwiftSignalKit
 import TelegramCore
+import GGCameraPipeline // GHOST: GGRoundVideoRecoveryJournal
 
 private extension CMSampleBuffer {
     var endTime: CMTime {
@@ -96,6 +97,10 @@ private final class VideoRecorderImpl {
         }
         self.assetWriter = assetWriter
         self.assetWriter.shouldOptimizeForNetworkUse = false
+        // GHOST: movie fragments, so a round video cut off by a crash can be recovered (GGRoundVideoRecoveryJournal)
+        if GGRoundVideoRecoveryJournal.shared.isActive {
+            self.assetWriter.movieFragmentInterval = GGRoundVideoRecoveryJournal.fragmentInterval
+        }
     }
     
     private func hasError() -> Error? {

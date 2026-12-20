@@ -34,15 +34,33 @@ func ggRegisterHandoffChatObserver() {
     }, order: 100)
 }
 
-/// A chat handed off at a message opens with that message at the bottom of the screen (no highlight), so
-/// nothing below it is shown, and read, before the user scrolls. Consumed by the first opening at it.
-private let ggHandoffOpeningAnchor = Atomic<MessageIndex?>(value: nil)
+/// A chat handed off (or restored, GGSessionRestore) at a message opens with that message at the bottom of the
+/// screen (no highlight), so nothing below it is shown, and read, before the user scrolls. Each is consumed by the
+/// first opening at it, or dropped after 5 s (an open chat scrolls to the message in place and never consumes it).
+private let ggHandoffOpeningAnchors = Atomic<[MessageId: MessageIndex]>(value: [:])
+
+func ggSetChatOpeningAnchor(_ message: MessageIndex) {
+    let _ = ggHandoffOpeningAnchors.modify { anchors in
+        var anchors = anchors
+        anchors[message.id] = message
+        return anchors
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
+        let _ = ggHandoffOpeningAnchors.modify { anchors in
+            var anchors = anchors
+            if anchors[message.id] == message {
+                anchors[message.id] = nil
+            }
+            return anchors
+        }
+    }
+}
 
 /// GHOST hook target: `ChatHistoryListNodeImpl` init — a chat handed off at a message loads the history around
 /// the message's date, so a message this device doesn't have yet appears once its history is loaded (by id,
 /// the chat would open elsewhere). nil = upstream (by id).
 func ggHandoffSearchLocation(_ id: MessageId) -> ChatHistoryInitialSearchLocation? {
-    guard let index = ggHandoffOpeningAnchor.with({ $0 }), index.id == id else {
+    guard let index = ggHandoffOpeningAnchors.with({ $0[id] }) else {
         return nil
     }
     return .index(index)
@@ -55,12 +73,13 @@ func ggHandoffOpeningPosition(_ anchorIndex: MessageHistoryAnchorIndex) -> ListV
         return nil
     }
     var matches = false
-    let _ = ggHandoffOpeningAnchor.modify { anchor in
-        if anchor?.id == index.id {
+    let _ = ggHandoffOpeningAnchors.modify { anchors in
+        var anchors = anchors
+        if anchors[index.id] != nil {
             matches = true
-            return nil
+            anchors[index.id] = nil
         }
-        return anchor
+        return anchors
     }
     return matches ? .top(0.0) : nil
 }
@@ -107,11 +126,7 @@ func ggHandleHandoffActivity(_ activity: NSUserActivity, sharedContext: Signal<S
                     return
                 }
                 let messageId = message.id
-                let _ = ggHandoffOpeningAnchor.swap(message)
-                // An open chat scrolls to the message in place and never consumes the anchor.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
-                    let _ = ggHandoffOpeningAnchor.modify { $0 == message ? nil : $0 }
-                }
+                ggSetChatOpeningAnchor(message)
                 let chatLocation: NavigateToChatControllerParams.Location
                 if let threadId = target.threadId {
                     chatLocation = .replyThread(ChatReplyThreadMessage(peerId: target.peerId, threadId: threadId, channelMessageId: nil, isChannelPost: false, isForumPost: true, isMonoforumPost: false, maxMessage: nil, maxReadIncomingMessageId: nil, maxReadOutgoingMessageId: nil, unreadCount: 0, initialFilledHoles: IndexSet(), initialAnchor: .automatic, isNotAvailable: false))

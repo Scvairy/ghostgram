@@ -15,6 +15,16 @@ public final class GGChatListKeptReadPeers {
     public init() {
     }
 
+    /// The kept chats now (session restore saves them, GGSessionRestore).
+    var peerIdsSnapshot: Set<PeerId> {
+        return self.peerIds.with { $0 }
+    }
+
+    /// Keeps `peerIds` as if the folder had taken them while unread (a restored session).
+    func insert(_ peerIds: Set<PeerId>) {
+        let _ = self.peerIds.modify { $0.union(peerIds) }
+    }
+
     /// Forgets every kept chat; true when there was one.
     func removeAll() -> Bool {
         var hadPeers = false

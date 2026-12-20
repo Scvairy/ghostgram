@@ -7,6 +7,7 @@ import SettingsUI
 import GGCore
 import GGSettingsUI
 import GGFeaturesShared
+import GGHooks
 
 /// The zone's part of the menu: «Оформление › Список чатов / Панели / Иконки» and the Settings
 /// half of «Профиль и Настройки». Every setting has one row; every row applies at once except the
@@ -16,6 +17,7 @@ enum InterfaceMenu {
     private static let chatListPreviews = GGMenuSectionID("appearance.chatList.previews")
     private static let chatListAvatars = GGMenuSectionID("appearance.chatList.avatars")
     private static let chatListFolders = GGMenuSectionID("appearance.chatList.folders")
+    private static let chatListSession = GGMenuSectionID("appearance.chatList.session")
     private static let panelsTabBarPreview = GGMenuSectionID("appearance.panels.tabBarPreview")
     private static let panelsTabBar = GGMenuSectionID("appearance.panels.tabBar")
     private static let panelsInput = GGMenuSectionID("appearance.panels.input")
@@ -35,6 +37,17 @@ enum InterfaceMenu {
 
     private static func percent(_ value: Double) -> String {
         return GGStrings.Interface.Menu.percent(value: "\(Int(value.rounded()))")
+    }
+
+    private static func sessionLifetimeTitle(_ value: String) -> String {
+        switch value {
+        case "60":
+            return GGStrings.Interface.Menu.sessionLifetimeHour
+        case "1440":
+            return GGStrings.Interface.Menu.sessionLifetimeDay
+        default:
+            return GGStrings.Interface.Menu.sessionLifetimeMinutes(value: value)
+        }
     }
 
     private static func points(_ value: Double) -> String {
@@ -150,6 +163,14 @@ enum InterfaceMenu {
         GGMenuRegistry.register(GGMenuRow(id: "interface.folders.barHeightOffset", section: InterfaceMenu.chatListFolders, order: 500, title: { GGStrings.Interface.Menu.folderBarHeight }, kind: .slider(.global(InterfaceSettings.folderBarHeightOffset), range: 0.0 ... 24.0, step: 1.0, format: InterfaceMenu.points)))
         GGMenuRegistry.register(GGMenuRow(id: "interface.folders.rememberLast", section: InterfaceMenu.chatListFolders, order: 600, title: { GGStrings.Interface.Menu.rememberLastFolder }, subtitle: { GGStrings.Interface.Menu.rememberLastFolderInfo }, kind: .toggle(.global(InterfaceSettings.rememberLastFolder))))
         GGMenuRegistry.register(GGMenuRow(id: "interface.folders.keepReadChats", section: InterfaceMenu.chatListFolders, order: 700, title: { GGStrings.Interface.Menu.keepReadChats }, subtitle: { GGStrings.Interface.Menu.keepReadChatsInfo }, kind: .toggle(.global(InterfaceSettings.keepReadChats))))
+
+        // Session: reopen what was on screen after a relaunch (GGSessionRestore in TelegramUI).
+        GGMenuRegistry.register(section: GGMenuSectionDescriptor(id: InterfaceMenu.chatListSession, screen: .tab(tab), order: 650, header: { GGStrings.Interface.Menu.sessionHeader }))
+        GGMenuRegistry.register(GGMenuRow(id: "interface.session.restore", section: InterfaceMenu.chatListSession, order: 100, title: { GGStrings.Interface.Menu.sessionRestore }, subtitle: { GGStrings.Interface.Menu.sessionRestoreInfo }, kind: .toggle(.global(GGSessionSettings.restore))))
+        GGMenuRegistry.register(GGMenuRow(id: "interface.session.lifetime", section: InterfaceMenu.chatListSession, order: 200, title: { GGStrings.Interface.Menu.sessionLifetime }, kind: .choice(.global(GGSessionSettings.lifetime), options: GGSessionSettings.lifetimeOptions.map { value in
+            return GGMenuChoiceOption(value: value, title: { InterfaceMenu.sessionLifetimeTitle(value) })
+        }), isVisible: { _ in GGSessionSettings.restore.value }))
+        GGMenuRegistry.register(GGMenuRow(id: "interface.session.recoverRecordings", section: InterfaceMenu.chatListSession, order: 300, title: { GGStrings.Interface.Menu.recoverRecordings }, subtitle: { GGStrings.Interface.Menu.recoverRecordingsInfo }, kind: .toggle(.global(GGSessionSettings.recoverRecordings))))
     }
 
     // MARK: Панели

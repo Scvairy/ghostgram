@@ -724,6 +724,13 @@ final class ManagedAudioRecorderContext {
         }
     }
     
+    // GHOST: what a crash-safe checkpoint of the recording keeps (GGRecordingRecovery): the Ogg pages written so
+    // far, the recorded duration and the waveform peaks
+    func ggCheckpointState() -> GGVoiceCheckpointState {
+        assert(self.queue.isCurrent())
+        return GGVoiceCheckpointState(data: self.dataItem.data(), duration: self.oggWriter.encodedDuration(), waveformSamples: self.compressedWaveformSamples)
+    }
+
     func takeData() -> RecordedAudioData? {
         // writeFrame(nil) finishes the stream for good: the writer drops every later frame. Finish a copy and
         // put the live writer back from its paused state, so a resumed recording keeps appending.
@@ -910,6 +917,13 @@ final class ManagedAudioRecorderImpl: ManagedAudioRecorder {
         }
     }
     
+    // GHOST: see ManagedAudioRecorderContext.ggCheckpointState
+    func ggCheckpointState(_ completion: @escaping (GGVoiceCheckpointState?) -> Void) {
+        self.queue.async {
+            completion(self.contextRef?.takeUnretainedValue().ggCheckpointState())
+        }
+    }
+
     func updateTrimRange(start: Double, end: Double, updatedEnd: Bool, apply: Bool) {
         self.previewStateValue.set(AudioPreviewState(trimRange: start ..< end))
         self.queue.async {

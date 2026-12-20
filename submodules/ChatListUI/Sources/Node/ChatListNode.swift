@@ -4071,6 +4071,21 @@ public final class ChatListNode: ListViewImpl {
         self.setChatListLocation(.initial(count: 50, filter: self.chatListFilter))
     }
     
+    /// GHOST: the read chats this folder keeps showing, for session restore (GGSessionRestore).
+    public var ggKeptReadPeerIds: Set<EnginePeer.Id> {
+        return self.keptReadPeers.peerIdsSnapshot
+    }
+
+    /// GHOST: a restored session's read chats this folder kept showing; reloads the list from its top.
+    public func ggRestoreKeptReadChats(_ peerIds: Set<EnginePeer.Id>) {
+        if peerIds.isEmpty {
+            return
+        }
+        self.keptReadPeers.insert(peerIds)
+        self.keptReadGeneration += 1
+        self.setChatListLocation(.initial(count: 50, filter: self.chatListFilter))
+    }
+
     /// Turns the "Show Unread" mode on or off, reloading the list from its top.
     public func setIsUnreadOnly(_ value: Bool) {
         if self.isUnreadOnly == value {

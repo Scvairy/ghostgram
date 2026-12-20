@@ -486,6 +486,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                             if recordingData.duration > 0.0 {
                                 controller.isAwaitingFirstRecordedFrame = false
                             }
+                            GGRoundVideoRecoveryJournal.shared.clipStarted(path: recordingData.filePath) // GHOST: recovery after a crash
                             controller.updateCameraState({ $0.updatedDuration(duration) }, transition: .easeInOut(duration: 0.1))
                             if isFirstRecording {
                                 controller.node.setupLiveUpload(filePath: recordingData.filePath)
@@ -1540,6 +1541,9 @@ public class VideoMessageCameraScreen: ViewController {
                 controller.completion(nil, nil, nil, nil)
                 return
             }
+            if case let .video(video) = result {
+                GGRoundVideoRecoveryJournal.shared.clipFinished(path: video.videoPath) // GHOST: recovery after a crash
+            }
             if isLate && controller.cameraState.recording != .none {
                 self.results.append(result)
                 self.resultsPipe.putNext(result)
@@ -1565,6 +1569,10 @@ public class VideoMessageCameraScreen: ViewController {
             
             self.pauseCameraCapture()
             
+            // GHOST: recovery after a crash (a processed clip was noted in ggAddProcessedClip; noting it again changes nothing)
+            if case let .video(video) = result {
+                GGRoundVideoRecoveryJournal.shared.clipFinished(path: video.videoPath)
+            }
             self.results.append(result)
             self.resultsPipe.putNext(result)
             
