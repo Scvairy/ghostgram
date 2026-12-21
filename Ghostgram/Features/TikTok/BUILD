@@ -1,6 +1,7 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
-# Feature module GGTikTok: a TikTok post downloaded by its link, without the watermark (OWN1108-C).
+# Feature module GGTikTok: a TikTok post downloaded by its link, without the watermark (OWN1108-C), and
+# Instagram Reels and posts the same way (2026-12-20).
 # May depend on everything below TelegramUI; never on TelegramUI or another GG<Feature> module
 # (FOUNDATION_SPEC §1.1). GGExtrasHooks is a points library (the link menu), not the GGExtras module.
 swift_library(
@@ -31,6 +32,10 @@ swift_library(
         "//submodules/ComponentFlow:ComponentFlow",
         "//submodules/TelegramUI/Components/GlassBackgroundComponent:GlassBackgroundComponent",
         "//submodules/RadialStatusNode:RadialStatusNode",
+        # The mirror domain lists (2026-12-21): an item list screen with a prompt to add a domain.
+        "//submodules/ItemListUI:ItemListUI",
+        "//submodules/PresentationDataUtils:PresentationDataUtils",
+        "//submodules/PromptUI:PromptUI",
     ],
     visibility = [
         "//visibility:public",

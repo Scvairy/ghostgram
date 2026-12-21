@@ -19,12 +19,24 @@ enum GGTikTokSettings {
     /// The downloaded post is also added to Photos (owner 2026-11-09: «и не отправлялись в фото»: off by
     /// default). «Скачать без водяного знака» from a link's menu always adds it: that is what it is for.
     static let saveToPhotos = GGSetting<Bool>("tikTok.saveToPhotos", default: false)
+    /// Mirror domains whose links are read as TikTok's (`tnktok.com`…): see `GGTikTokLinks.mirrorDomains`.
+    static let mirrors = GGSetting<[String]>("tikTok.mirrorDomains", default: GGTikTokLinks.defaultTikTokMirrors)
 
     static func declare() {
         let _ = GGTikTokSettings.isEnabled
         let _ = GGTikTokSettings.autoSend
         let _ = GGTikTokSettings.saveToPhotos
+        let _ = GGTikTokSettings.mirrors
         GGInstagramSettings.declare()
+    }
+
+    static func mirrorDomains(for source: GGPostSource) -> GGSetting<[String]> {
+        switch source {
+        case .tikTok:
+            return GGTikTokSettings.mirrors
+        case .instagram:
+            return GGInstagramSettings.mirrors
+        }
     }
 
     static func isEnabled(for source: GGPostSource) -> Bool {
@@ -74,11 +86,14 @@ enum GGInstagramSettings {
     static let isEnabled = GGSetting<Bool>("instagram.isEnabled", default: false)
     static let autoSend = GGSetting<Bool>("instagram.autoSend", default: true)
     static let saveToPhotos = GGSetting<Bool>("instagram.saveToPhotos", default: false)
+    /// Mirror domains whose links are read as Instagram's (`kkinstagram.com`…).
+    static let mirrors = GGSetting<[String]>("instagram.mirrorDomains", default: GGTikTokLinks.defaultInstagramMirrors)
 
     static func declare() {
         let _ = GGInstagramSettings.isEnabled
         let _ = GGInstagramSettings.autoSend
         let _ = GGInstagramSettings.saveToPhotos
+        let _ = GGInstagramSettings.mirrors
     }
 }
 
@@ -89,6 +104,9 @@ public enum GGTikTokModule {
     public static func register() {
         assert(Thread.isMainThread)
         GGTikTokSettings.declare()
+        GGTikTokLinks.mirrorDomains = { source in
+            return GGTikTokSettings.mirrorDomains(for: source).value
+        }
         GGTikTokMenu.register()
         GGTikTokDownloads.shared.removeStaleFiles()
 
@@ -176,6 +194,17 @@ func ggTikTokTopChat(context: AccountContext) -> ChatLocation? {
 enum GGTikTokMenu {
     static let section = GGMenuSectionID("tikTok.main")
     static let instagramSection = GGMenuSectionID("instagram.main")
+    static let tikTokMirrorsTab = GGMenuTabID("tikTok.mirrors")
+    static let instagramMirrorsTab = GGMenuTabID("instagram.mirrors")
+
+    private static func registerMirrors(source: GGPostSource, tab: GGMenuTabID, section: GGMenuSectionID, id: String, isVisible: @escaping (GGMenuContext) -> Bool) {
+        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: tab, parent: .tab(.mediaDownloads), title: { GGStrings.TikTok.Mirrors.title }, makeScreen: { context in
+            return ggMakeTikTokMirrorsScreen(menuContext: context, source: source)
+        }, searchKeywords: { [GGStrings.TikTok.Mirrors.keywords] }))
+        GGMenuRegistry.register(GGMenuRow(id: id, section: section, order: 400, title: { GGStrings.TikTok.Mirrors.title }, subtitle: { GGStrings.TikTok.Mirrors.info }, kind: .tab(tab), isVisible: isVisible, label: { _ in
+            return "\(GGTikTokSettings.mirrorDomains(for: source).value.count)"
+        }))
+    }
 
     static func register() {
         GGMenuRegistry.register(section: GGMenuSectionDescriptor(id: GGTikTokMenu.section, screen: .tab(.mediaDownloads), order: 350, header: { GGStrings.TikTok.Menu.header }, footer: { _ in GGStrings.TikTok.Menu.footer }))
@@ -207,6 +236,7 @@ enum GGTikTokMenu {
             kind: .toggle(.global(GGTikTokSettings.saveToPhotos)),
             isVisible: isEnabled
         ))
+        GGTikTokMenu.registerMirrors(source: .tikTok, tab: GGTikTokMenu.tikTokMirrorsTab, section: GGTikTokMenu.section, id: "tikTok.mirrors", isVisible: isEnabled)
 
         GGMenuRegistry.register(section: GGMenuSectionDescriptor(id: GGTikTokMenu.instagramSection, screen: .tab(.mediaDownloads), order: 360, header: { GGStrings.Instagram.Menu.header }, footer: { _ in GGStrings.Instagram.Menu.footer }))
         GGMenuRegistry.register(GGMenuRow(
@@ -237,5 +267,6 @@ enum GGTikTokMenu {
             kind: .toggle(.global(GGInstagramSettings.saveToPhotos)),
             isVisible: isInstagramEnabled
         ))
+        GGTikTokMenu.registerMirrors(source: .instagram, tab: GGTikTokMenu.instagramMirrorsTab, section: GGTikTokMenu.instagramSection, id: "instagram.mirrors", isVisible: isInstagramEnabled)
     }
 }

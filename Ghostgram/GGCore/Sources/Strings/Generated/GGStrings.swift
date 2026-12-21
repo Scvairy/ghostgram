@@ -11381,6 +11381,53 @@ public enum GGStrings {
             }
         }
 
+        public enum Mirrors {
+            /// Add Domain
+            public static var add: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.add")
+            }
+
+            /// No mirrors
+            public static var empty: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.empty")
+            }
+
+            /// Sites people share instead of {site} for a better preview in Telegram. A link on one of them is downloaded from {site} itself: the mirror is never contacted....
+            public static func footer(site: Swift.String) -> Swift.String {
+                return GGLocalization.shared.format("tikTok.mirrors.footer", [("site", site)])
+            }
+
+            /// Links on these sites are read as the original's
+            public static var info: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.info")
+            }
+
+            /// mirror domain preview kkinstagram ddinstagram tnktok vxtiktok embed
+            public static var keywords: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.keywords")
+            }
+
+            /// Mirror domain
+            public static var prompt: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.prompt")
+            }
+
+            /// Remove
+            public static var remove: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.remove")
+            }
+
+            /// Restore Defaults
+            public static var reset: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.reset")
+            }
+
+            /// Mirror Domains
+            public static var title: Swift.String {
+                return GGLocalization.shared.string("tikTok.mirrors.title")
+            }
+        }
+
         public enum Strip {
             /// Downloaded
             public static var downloaded: Swift.String {
