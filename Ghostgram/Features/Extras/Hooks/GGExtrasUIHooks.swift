@@ -86,6 +86,21 @@ public enum GGExtrasUIHooks {
         return result
     }
 
+    /// Policy: open a short link (`vm.tiktok.com/…`, `instagram.com/share/…`) in its app once its redirect
+    /// says which post it is. `true` = handled: the handler opens the app, or the link itself if that fails.
+    /// Main thread.
+    public static let shortAppLink = GGHookPoint<(URL, AccountContext) -> Bool>("extras.shortAppLink")
+
+    /// GHOST hook target: OpenUrl, «Open in TikTok / Instagram» for a short link.
+    public static func handledShortAppLink(_ url: URL, context: AccountContext) -> Bool {
+        for handler in GGExtrasUIHooks.shortAppLink.handlers {
+            if handler(url, context) {
+                return true
+            }
+        }
+        return false
+    }
+
     /// GHOST hook target: OpenUrl, before the link leaves for an external browser.
     public static func handledInAppBrowser(_ url: URL, context: AccountContext, navigationController: NavigationController?) -> Bool {
         for handler in GGExtrasUIHooks.openInAppBrowser.handlers {

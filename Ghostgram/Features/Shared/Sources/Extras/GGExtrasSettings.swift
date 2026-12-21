@@ -41,6 +41,31 @@ public enum GGExtrasSettings {
     public static let moreBrowsers = GGSetting<Bool>("extras.moreBrowsers", default: true)
     public static let openYouTubeApp = GGSetting<Bool>("extras.openYouTubeApp", default: false)
     public static let openXApp = GGSetting<Bool>("extras.openXApp", default: false)
+    /// Instagram posts, Reels and profiles open in the Instagram app (2026-12-21).
+    public static let openInstagramApp = GGSetting<Bool>("extras.openInstagramApp", default: false)
+    /// TikTok videos open in the TikTok app; short links are resolved first (2026-12-21).
+    public static let openTikTokApp = GGSetting<Bool>("extras.openTikTokApp", default: false)
+    /// Mirror domains of each site (`GGLinkMirrors`). TikTok's and Instagram's keep the keys of the download
+    /// feature's lists, where they were first.
+    public static let tikTokMirrors = GGSetting<[String]>("tikTok.mirrorDomains", default: GGLinkMirrors.Site.tikTok.defaultMirrors)
+    public static let instagramMirrors = GGSetting<[String]>("instagram.mirrorDomains", default: GGLinkMirrors.Site.instagram.defaultMirrors)
+    public static let xMirrors = GGSetting<[String]>("extras.xMirrorDomains", default: GGLinkMirrors.Site.x.defaultMirrors)
+
+    public static func mirrors(for site: GGLinkMirrors.Site) -> GGSetting<[String]> {
+        switch site {
+        case .tikTok:
+            return GGExtrasSettings.tikTokMirrors
+        case .instagram:
+            return GGExtrasSettings.instagramMirrors
+        case .x:
+            return GGExtrasSettings.xMirrors
+        }
+    }
+
+    /// `url` on the site itself when its host is one of the user's mirrors.
+    public static func resolvingMirrors(_ url: URL) -> URL {
+        return GGLinkMirrors.resolve(url, mirrors: { GGExtrasSettings.mirrors(for: $0).value })
+    }
     /// Every «Поделиться» opens the iOS share sheet at once (where the content may leave the app).
     public static let systemShareSheet = GGSetting<Bool>("extras.systemShareSheet", default: false)
     /// No «В историю» tile in the share sheet.
@@ -110,6 +135,11 @@ public enum GGExtrasSettings {
         let _ = GGExtrasSettings.moreBrowsers
         let _ = GGExtrasSettings.openYouTubeApp
         let _ = GGExtrasSettings.openXApp
+        let _ = GGExtrasSettings.openInstagramApp
+        let _ = GGExtrasSettings.openTikTokApp
+        let _ = GGExtrasSettings.tikTokMirrors
+        let _ = GGExtrasSettings.instagramMirrors
+        let _ = GGExtrasSettings.xMirrors
         let _ = GGExtrasSettings.systemShareSheet
         let _ = GGExtrasSettings.hideRepostToStory
         let _ = GGExtrasSettings.selectionPanelButtons

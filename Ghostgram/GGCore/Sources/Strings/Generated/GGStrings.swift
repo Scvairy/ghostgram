@@ -6045,12 +6045,32 @@ public enum GGStrings {
                 return GGLocalization.shared.string("extras.menu.noRecordTooltipInfo")
             }
 
+            /// Open in Instagram
+            public static var openInstagramApp: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openInstagramApp")
+            }
+
+            /// Open posts, Reels and profiles directly in the Instagram app, mirrors such as kkinstagram.com too
+            public static var openInstagramAppInfo: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openInstagramAppInfo")
+            }
+
+            /// Open in TikTok
+            public static var openTikTokApp: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openTikTokApp")
+            }
+
+            /// Open TikTok videos directly in the app, mirrors such as tnktok.com too; short links are resolved through TikTok first
+            public static var openTikTokAppInfo: Swift.String {
+                return GGLocalization.shared.string("extras.menu.openTikTokAppInfo")
+            }
+
             /// Open in X (Twitter)
             public static var openXApp: Swift.String {
                 return GGLocalization.shared.string("extras.menu.openXApp")
             }
 
-            /// Open posts and profiles directly in the X app
+            /// Open posts and profiles directly in the X app, embed fixers such as fxtwitter.com too
             public static var openXAppInfo: Swift.String {
                 return GGLocalization.shared.string("extras.menu.openXAppInfo")
             }
@@ -10162,6 +10182,63 @@ public enum GGStrings {
         }
     }
 
+    public enum Mirrors {
+        /// Add Domain
+        public static var add: Swift.String {
+            return GGLocalization.shared.string("mirrors.add")
+        }
+
+        /// No mirrors
+        public static var empty: Swift.String {
+            return GGLocalization.shared.string("mirrors.empty")
+        }
+
+        /// Sites people share instead of {site} for a better preview in Telegram. A link on one of them is downloaded from {site} itself and, with «Open in {site}», ope...
+        public static func footer(site: Swift.String) -> Swift.String {
+            return GGLocalization.shared.format("mirrors.footer", [("site", site)])
+        }
+
+        /// Sites people share instead of X for a better preview in Telegram (embed fixers). With «Open in X» their links open in the X app. Subdomains count too.
+        public static var footerX: Swift.String {
+            return GGLocalization.shared.string("mirrors.footerX")
+        }
+
+        /// Links on these sites are read as the original's
+        public static var info: Swift.String {
+            return GGLocalization.shared.string("mirrors.info")
+        }
+
+        /// mirror domain preview kkinstagram ddinstagram tnktok vxtiktok embed fxtwitter fixupx
+        public static var keywords: Swift.String {
+            return GGLocalization.shared.string("mirrors.keywords")
+        }
+
+        /// Mirror domain
+        public static var prompt: Swift.String {
+            return GGLocalization.shared.string("mirrors.prompt")
+        }
+
+        /// Remove
+        public static var remove: Swift.String {
+            return GGLocalization.shared.string("mirrors.remove")
+        }
+
+        /// Restore Defaults
+        public static var reset: Swift.String {
+            return GGLocalization.shared.string("mirrors.reset")
+        }
+
+        /// {site} Mirror Domains
+        public static func rowTitle(site: Swift.String) -> Swift.String {
+            return GGLocalization.shared.format("mirrors.rowTitle", [("site", site)])
+        }
+
+        /// Mirror Domains
+        public static var title: Swift.String {
+            return GGLocalization.shared.string("mirrors.title")
+        }
+    }
+
     public enum NetworkSpoof {
         /// Done
         public static var done: Swift.String {
@@ -11383,53 +11460,6 @@ public enum GGStrings {
             /// A copy of the video stays in your library
             public static var saveToPhotosInfo: Swift.String {
                 return GGLocalization.shared.string("tikTok.menu.saveToPhotosInfo")
-            }
-        }
-
-        public enum Mirrors {
-            /// Add Domain
-            public static var add: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.add")
-            }
-
-            /// No mirrors
-            public static var empty: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.empty")
-            }
-
-            /// Sites people share instead of {site} for a better preview in Telegram. A link on one of them is downloaded from {site} itself: the mirror is never contacted....
-            public static func footer(site: Swift.String) -> Swift.String {
-                return GGLocalization.shared.format("tikTok.mirrors.footer", [("site", site)])
-            }
-
-            /// Links on these sites are read as the original's
-            public static var info: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.info")
-            }
-
-            /// mirror domain preview kkinstagram ddinstagram tnktok vxtiktok embed
-            public static var keywords: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.keywords")
-            }
-
-            /// Mirror domain
-            public static var prompt: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.prompt")
-            }
-
-            /// Remove
-            public static var remove: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.remove")
-            }
-
-            /// Restore Defaults
-            public static var reset: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.reset")
-            }
-
-            /// Mirror Domains
-            public static var title: Swift.String {
-                return GGLocalization.shared.string("tikTok.mirrors.title")
             }
         }
 

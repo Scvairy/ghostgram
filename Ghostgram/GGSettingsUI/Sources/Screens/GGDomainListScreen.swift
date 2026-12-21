@@ -9,11 +9,11 @@ import ItemListUI
 import PresentationDataUtils
 import PromptUI
 import GGCore
-import GGSettingsUI
 
-/// «Зеркала»: the mirror domains of one site (owner 2026-12-21: «a list you can populate with domains for
-/// previews»): an «add» row, the domains (a tap offers to remove one), «restore defaults», a footer.
-private final class GGTikTokMirrorsArguments {
+/// A user-editable list of domains (first: the mirror domains of TikTok, Instagram and X, owner 2026-12-21:
+/// «a list you can populate with domains for previews»): an «add» row, the domains (a tap offers to remove
+/// one), «restore defaults» while the list differs from them, a footer.
+private final class GGDomainListArguments {
     let add: () -> Void
     let select: (String) -> Void
     let reset: () -> Void
@@ -25,7 +25,7 @@ private final class GGTikTokMirrorsArguments {
     }
 }
 
-private enum GGTikTokMirrorsEntry: ItemListNodeEntry {
+private enum GGDomainListEntry: ItemListNodeEntry {
     case add(String)
     case domain(Int, String)
     case empty(String)
@@ -58,11 +58,11 @@ private enum GGTikTokMirrorsEntry: ItemListNodeEntry {
         }
     }
 
-    static func <(lhs: GGTikTokMirrorsEntry, rhs: GGTikTokMirrorsEntry) -> Bool {
+    static func <(lhs: GGDomainListEntry, rhs: GGDomainListEntry) -> Bool {
         return lhs.stableId < rhs.stableId
     }
 
-    static func ==(lhs: GGTikTokMirrorsEntry, rhs: GGTikTokMirrorsEntry) -> Bool {
+    static func ==(lhs: GGDomainListEntry, rhs: GGDomainListEntry) -> Bool {
         switch (lhs, rhs) {
         case let (.add(a), .add(b)), let (.empty(a), .empty(b)), let (.footer(a), .footer(b)), let (.reset(a), .reset(b)):
             return a == b
@@ -74,7 +74,7 @@ private enum GGTikTokMirrorsEntry: ItemListNodeEntry {
     }
 
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
-        let arguments = arguments as! GGTikTokMirrorsArguments
+        let arguments = arguments as! GGDomainListArguments
         switch self {
         case let .add(text):
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: text, kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
@@ -94,23 +94,12 @@ private enum GGTikTokMirrorsEntry: ItemListNodeEntry {
     }
 }
 
-func ggMakeTikTokMirrorsScreen(menuContext: GGMenuContext, source: GGPostSource) -> ViewController {
+/// `normalize` turns what the user typed into a domain, or nil to refuse it; `footer` is the screen's text.
+public func ggMakeDomainListScreen(menuContext: GGMenuContext, setting: GGSetting<[String]>, defaults: [String], normalize: @escaping (String) -> String?, footer: @escaping () -> String) -> ViewController {
     let context = menuContext.context
-    let setting = GGTikTokSettings.mirrorDomains(for: source)
-    let defaults: [String]
-    let siteName: String
-    switch source {
-    case .tikTok:
-        defaults = GGTikTokLinks.defaultTikTokMirrors
-        siteName = "TikTok"
-    case .instagram:
-        defaults = GGTikTokLinks.defaultInstagramMirrors
-        siteName = "Instagram"
-    }
-
-    let arguments = GGTikTokMirrorsArguments(add: {
-        menuContext.present(promptController(context: context, text: GGStrings.TikTok.Mirrors.prompt, value: nil, placeholder: defaults.first, characterLimit: 253, apply: { value in
-            guard let value, let domain = GGTikTokLinks.normalizedMirrorDomain(value, source: source) else {
+    let arguments = GGDomainListArguments(add: {
+        menuContext.present(promptController(context: context, text: GGStrings.Mirrors.prompt, value: nil, placeholder: defaults.first, characterLimit: 253, apply: { value in
+            guard let value, let domain = normalize(value) else {
                 return
             }
             var domains = setting.value
@@ -125,7 +114,7 @@ func ggMakeTikTokMirrorsScreen(menuContext: GGMenuContext, source: GGPostSource)
         actionSheet.setItemGroups([
             ActionSheetItemGroup(items: [
                 ActionSheetTextItem(title: domain, parseMarkdown: false),
-                ActionSheetButtonItem(title: GGStrings.TikTok.Mirrors.remove, color: .destructive, action: { [weak actionSheet] in
+                ActionSheetButtonItem(title: GGStrings.Mirrors.remove, color: .destructive, action: { [weak actionSheet] in
                     actionSheet?.dismissAnimated()
                     setting.set(setting.value.filter { $0 != domain })
                 })
@@ -143,19 +132,19 @@ func ggMakeTikTokMirrorsScreen(menuContext: GGMenuContext, source: GGPostSource)
 
     let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, setting.signal, GGLocalization.shared.languageCodeSignal)
     |> map { presentationData, domains, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
-        var entries: [GGTikTokMirrorsEntry] = [.add(GGStrings.TikTok.Mirrors.add)]
+        var entries: [GGDomainListEntry] = [.add(GGStrings.Mirrors.add)]
         if domains.isEmpty {
-            entries.append(.empty(GGStrings.TikTok.Mirrors.empty))
+            entries.append(.empty(GGStrings.Mirrors.empty))
         } else {
             for (index, domain) in domains.enumerated() {
                 entries.append(.domain(index, domain))
             }
         }
-        entries.append(.footer(GGStrings.TikTok.Mirrors.footer(site: siteName)))
+        entries.append(.footer(footer()))
         if domains != defaults {
-            entries.append(.reset(GGStrings.TikTok.Mirrors.reset))
+            entries.append(.reset(GGStrings.Mirrors.reset))
         }
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(GGStrings.TikTok.Mirrors.title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(GGStrings.Mirrors.title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, animateChanges: true)
         return (controllerState, (listState, arguments))
     }

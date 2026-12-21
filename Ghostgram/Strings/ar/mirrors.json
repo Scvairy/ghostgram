@@ -1,0 +1,13 @@
+{
+  "mirrors.add": "إضافة نطاق",
+  "mirrors.empty": "لا توجد نطاقات بديلة",
+  "mirrors.footer": "مواقع يشاركها الناس بدلًا من {site} للحصول على معاينة أفضل في Telegram. يُنزَّل الرابط على أحدها من {site} نفسه، ومع «الفتح في {site}» يُفتح في تطبيقه: لا يُرسَل أي طلب إلى الموقع البديل. تُحتسب النطاقات الفرعية أيضًا.",
+  "mirrors.footerX": "مواقع يشاركها الناس بدلًا من X للحصول على معاينة أفضل في Telegram. مع «الفتح في X» تُفتح روابطها في تطبيق X. تُحتسب النطاقات الفرعية أيضًا.",
+  "mirrors.info": "تُقرأ الروابط على هذه المواقع كروابط للموقع الأصلي",
+  "mirrors.keywords": "نطاق بديل معاينة kkinstagram ddinstagram tnktok vxtiktok embed fxtwitter fixupx",
+  "mirrors.prompt": "نطاق بديل",
+  "mirrors.remove": "إزالة",
+  "mirrors.reset": "استعادة الافتراضي",
+  "mirrors.rowTitle": "النطاقات البديلة لـ {site}",
+  "mirrors.title": "النطاقات البديلة"
+}

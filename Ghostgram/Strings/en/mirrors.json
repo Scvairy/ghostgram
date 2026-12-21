@@ -1,0 +1,13 @@
+{
+  "mirrors.add": "Add Domain",
+  "mirrors.empty": "No mirrors",
+  "mirrors.footer": "Sites people share instead of {site} for a better preview in Telegram. A link on one of them is downloaded from {site} itself and, with «Open in {site}», opens in its app: the mirror is never contacted. Subdomains count too.",
+  "mirrors.footerX": "Sites people share instead of X for a better preview in Telegram (embed fixers). With «Open in X» their links open in the X app. Subdomains count too.",
+  "mirrors.info": "Links on these sites are read as the original's",
+  "mirrors.keywords": "mirror domain preview kkinstagram ddinstagram tnktok vxtiktok embed fxtwitter fixupx",
+  "mirrors.prompt": "Mirror domain",
+  "mirrors.remove": "Remove",
+  "mirrors.reset": "Restore Defaults",
+  "mirrors.rowTitle": "{site} Mirror Domains",
+  "mirrors.title": "Mirror Domains"
+}

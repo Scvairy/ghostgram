@@ -10,6 +10,7 @@ import GGFeaturesShared
 enum GGExtrasMenu {
     // Own sections.
     static let linksSection = GGMenuSectionID("extras.links")
+    static let xMirrorsTab = GGMenuTabID("extras.xMirrors")
     static let messageToolsSection = GGMenuSectionID("extras.messageTools")
     static let groupsSection = GGMenuSectionID("extras.groups")
     static let chatListMenuSection = GGMenuSectionID("extras.chatListMenu")
@@ -72,6 +73,14 @@ enum GGExtrasMenu {
         GGMenuRegistry.register(toggle("extras.moreBrowsers", section: links, order: 400, setting: GGExtrasSettings.moreBrowsers, title: { GGStrings.Extras.Menu.moreBrowsers }, subtitle: { GGStrings.Extras.Menu.moreBrowsersInfo }))
         GGMenuRegistry.register(toggle("extras.openYouTubeApp", section: links, order: 410, setting: GGExtrasSettings.openYouTubeApp, title: { GGStrings.Extras.Menu.openYouTubeApp }, subtitle: { GGStrings.Extras.Menu.openYouTubeAppInfo }))
         GGMenuRegistry.register(toggle("extras.openXApp", section: links, order: 420, setting: GGExtrasSettings.openXApp, title: { GGStrings.Extras.Menu.openXApp }, subtitle: { GGStrings.Extras.Menu.openXAppInfo }))
+        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: GGExtrasMenu.xMirrorsTab, parent: .tab(.messagesMenuGestures), title: { GGStrings.Mirrors.title }, makeScreen: { context in
+            return ggMakeDomainListScreen(menuContext: context, setting: GGExtrasSettings.xMirrors, defaults: GGLinkMirrors.Site.x.defaultMirrors, normalize: { GGLinkMirrors.normalizedDomain($0, site: .x) }, footer: { GGStrings.Mirrors.footerX })
+        }, searchKeywords: { [GGStrings.Mirrors.keywords] }))
+        GGMenuRegistry.register(GGMenuRow(id: "extras.xMirrors", section: links, order: 425, title: { GGStrings.Mirrors.rowTitle(site: "X") }, subtitle: { GGStrings.Mirrors.info }, kind: .tab(GGExtrasMenu.xMirrorsTab), isVisible: { _ in GGExtrasSettings.openXApp.value }, label: { _ in
+            return "\(GGExtrasSettings.xMirrors.value.count)"
+        }))
+        GGMenuRegistry.register(toggle("extras.openInstagramApp", section: links, order: 430, setting: GGExtrasSettings.openInstagramApp, title: { GGStrings.Extras.Menu.openInstagramApp }, subtitle: { GGStrings.Extras.Menu.openInstagramAppInfo }))
+        GGMenuRegistry.register(toggle("extras.openTikTokApp", section: links, order: 440, setting: GGExtrasSettings.openTikTokApp, title: { GGStrings.Extras.Menu.openTikTokApp }, subtitle: { GGStrings.Extras.Menu.openTikTokAppInfo }))
         GGMenuRegistry.register(toggle("extras.systemShareSheet", section: links, order: 500, setting: GGExtrasSettings.systemShareSheet, title: { GGStrings.Extras.Menu.systemShareSheet }, subtitle: { GGStrings.Extras.Menu.systemShareSheetInfo }))
         GGMenuRegistry.register(toggle("extras.hideRepostToStory", section: links, order: 600, setting: GGExtrasSettings.hideRepostToStory, title: { GGStrings.Extras.Menu.hideRepostToStory }, subtitle: { GGStrings.Extras.Menu.hideRepostToStoryInfo }))
 

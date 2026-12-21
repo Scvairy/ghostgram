@@ -400,10 +400,16 @@ private func openCheckedExternalUrl(context: AccountContext, urlContext: OpenURL
         return
     }
     
-    // GHOST: sideloaded apps can register URL schemes even when universal links fail.
-    if let link = GGAppLinks.deepLink(for: canonicalUrl, youtube: GGExtrasSettings.openYouTubeApp.value, twitter: GGExtrasSettings.openXApp.value),
+    // GHOST: sideloaded apps can register URL schemes even when universal links fail. A mirror's link
+    // (kkinstagram.com, tnktok.com, fxtwitter.com…) counts as its site's; a short link is resolved first.
+    let ggAppLinkUrl = GGExtrasSettings.resolvingMirrors(canonicalUrl)
+    if let link = GGAppLinks.deepLink(for: ggAppLinkUrl, youtube: GGExtrasSettings.openYouTubeApp.value, twitter: GGExtrasSettings.openXApp.value, instagram: GGExtrasSettings.openInstagramApp.value, tikTok: GGExtrasSettings.openTikTokApp.value),
        context.sharedContext.applicationBindings.canOpenUrl(link.absoluteString) {
         context.sharedContext.applicationBindings.openUrl(link.absoluteString)
+        return
+    }
+    if GGAppLinks.isShortLink(ggAppLinkUrl, instagram: GGExtrasSettings.openInstagramApp.value, tikTok: GGExtrasSettings.openTikTokApp.value),
+       GGExtrasUIHooks.handledShortAppLink(ggAppLinkUrl, context: context) {
         return
     }
 

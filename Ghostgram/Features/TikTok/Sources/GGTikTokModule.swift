@@ -8,6 +8,7 @@ import GGCore
 import GGHooks
 import GGSettingsUI
 import GGExtrasHooks
+import GGFeaturesShared
 
 enum GGTikTokSettings {
     /// «Скачивать видео из TikTok»: a TikTok link sent to a chat downloads the post without the
@@ -19,23 +20,21 @@ enum GGTikTokSettings {
     /// The downloaded post is also added to Photos (owner 2026-11-09: «и не отправлялись в фото»: off by
     /// default). «Скачать без водяного знака» from a link's menu always adds it: that is what it is for.
     static let saveToPhotos = GGSetting<Bool>("tikTok.saveToPhotos", default: false)
-    /// Mirror domains whose links are read as TikTok's (`tnktok.com`…): see `GGTikTokLinks.mirrorDomains`.
-    static let mirrors = GGSetting<[String]>("tikTok.mirrorDomains", default: GGTikTokLinks.defaultTikTokMirrors)
 
     static func declare() {
         let _ = GGTikTokSettings.isEnabled
         let _ = GGTikTokSettings.autoSend
         let _ = GGTikTokSettings.saveToPhotos
-        let _ = GGTikTokSettings.mirrors
         GGInstagramSettings.declare()
     }
 
+    /// The site's mirror list (shared with «Open in …», `GGExtrasSettings`).
     static func mirrorDomains(for source: GGPostSource) -> GGSetting<[String]> {
         switch source {
         case .tikTok:
-            return GGTikTokSettings.mirrors
+            return GGExtrasSettings.tikTokMirrors
         case .instagram:
-            return GGInstagramSettings.mirrors
+            return GGExtrasSettings.instagramMirrors
         }
     }
 
@@ -86,14 +85,11 @@ enum GGInstagramSettings {
     static let isEnabled = GGSetting<Bool>("instagram.isEnabled", default: false)
     static let autoSend = GGSetting<Bool>("instagram.autoSend", default: true)
     static let saveToPhotos = GGSetting<Bool>("instagram.saveToPhotos", default: false)
-    /// Mirror domains whose links are read as Instagram's (`kkinstagram.com`…).
-    static let mirrors = GGSetting<[String]>("instagram.mirrorDomains", default: GGTikTokLinks.defaultInstagramMirrors)
 
     static func declare() {
         let _ = GGInstagramSettings.isEnabled
         let _ = GGInstagramSettings.autoSend
         let _ = GGInstagramSettings.saveToPhotos
-        let _ = GGInstagramSettings.mirrors
     }
 }
 
@@ -177,6 +173,51 @@ public enum GGTikTokModule {
             ]
         })
 
+        // «Open in TikTok / Instagram» (GGExtrasSettings) for a short link: the post is known only after its
+        // redirect, so the site itself is asked (the same client as the downloads: no cookies, Telegram's
+        // proxy), then the app opens; if that fails, the link opens as it is.
+        GGExtrasUIHooks.shortAppLink.register({ url, context in
+            guard let link = GGTikTokLinks.link(from: url) else {
+                return false
+            }
+            let shortURL: URL
+            switch link {
+            case let .short(value), let .instagramShare(value):
+                shortURL = value
+            case .item, .instagram:
+                return false
+            }
+            let source = link.source
+            let bindings = context.sharedContext.applicationBindings
+            let scheme = source == .tikTok ? GGAppLinks.tikTokScheme : "instagram"
+            guard bindings.canOpenUrl(scheme + "://"), let client = GGTikTokClient.make(source: source) else {
+                return false
+            }
+            client.resolveShortLink(shortURL, completion: { result in
+                Queue.mainQueue().async {
+                    client.finish()
+                    var deepLink: URL?
+                    if case let .success(finalURL) = result {
+                        var postURL: URL?
+                        switch source {
+                        case .tikTok:
+                            postURL = GGTikTokLinks.itemId(in: finalURL).flatMap { URL(string: "https://www.tiktok.com/@_/video/" + $0) }
+                        case .instagram:
+                            postURL = GGTikTokLinks.instagramShortcode(in: finalURL).flatMap { URL(string: "https://www.instagram.com/p/" + $0 + "/") }
+                        }
+                        deepLink = postURL.flatMap { GGAppLinks.deepLink(for: $0, youtube: false, twitter: false, instagram: source == .instagram, tikTok: source == .tikTok) }
+                    }
+                    if let deepLink, bindings.canOpenUrl(deepLink.absoluteString) {
+                        bindings.openUrl(deepLink.absoluteString)
+                    } else {
+                        GGLog.info("tikTok", "a short link did not resolve to a post; opening it as it is")
+                        bindings.openUrl(url.absoluteString)
+                    }
+                }
+            })
+            return true
+        })
+
         // The strip under the chat's pinned panel.
         GGChatScreenHooks.overlays.register({ screen in
             guard !GGTikTokSettings.enabledSources.isEmpty, !screen.isPreview, screen.chatLocation.peerId != nil else {
@@ -207,11 +248,13 @@ enum GGTikTokMenu {
     static let instagramMirrorsTab = GGMenuTabID("instagram.mirrors")
 
     private static func registerMirrors(source: GGPostSource, tab: GGMenuTabID, section: GGMenuSectionID, id: String, isVisible: @escaping (GGMenuContext) -> Bool) {
-        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: tab, parent: .tab(.mediaDownloads), title: { GGStrings.TikTok.Mirrors.title }, makeScreen: { context in
-            return ggMakeTikTokMirrorsScreen(menuContext: context, source: source)
-        }, searchKeywords: { [GGStrings.TikTok.Mirrors.keywords] }))
-        GGMenuRegistry.register(GGMenuRow(id: id, section: section, order: 400, title: { GGStrings.TikTok.Mirrors.title }, subtitle: { GGStrings.TikTok.Mirrors.info }, kind: .tab(tab), isVisible: isVisible, label: { _ in
-            return "\(GGTikTokSettings.mirrorDomains(for: source).value.count)"
+        let site: GGLinkMirrors.Site = source == .tikTok ? .tikTok : .instagram
+        let siteName = source == .tikTok ? "TikTok" : "Instagram"
+        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: tab, parent: .tab(.mediaDownloads), title: { GGStrings.Mirrors.title }, makeScreen: { context in
+            return ggMakeDomainListScreen(menuContext: context, setting: GGExtrasSettings.mirrors(for: site), defaults: site.defaultMirrors, normalize: { GGLinkMirrors.normalizedDomain($0, site: site) }, footer: { GGStrings.Mirrors.footer(site: siteName) })
+        }, searchKeywords: { [GGStrings.Mirrors.keywords] }))
+        GGMenuRegistry.register(GGMenuRow(id: id, section: section, order: 400, title: { GGStrings.Mirrors.rowTitle(site: siteName) }, subtitle: { GGStrings.Mirrors.info }, kind: .tab(tab), isVisible: isVisible, label: { _ in
+            return "\(GGExtrasSettings.mirrors(for: site).value.count)"
         }))
     }
 

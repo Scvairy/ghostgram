@@ -32,10 +32,8 @@ swift_library(
         "//submodules/ComponentFlow:ComponentFlow",
         "//submodules/TelegramUI/Components/GlassBackgroundComponent:GlassBackgroundComponent",
         "//submodules/RadialStatusNode:RadialStatusNode",
-        # The mirror domain lists (2026-12-21): an item list screen with a prompt to add a domain.
-        "//submodules/ItemListUI:ItemListUI",
-        "//submodules/PresentationDataUtils:PresentationDataUtils",
-        "//submodules/PromptUI:PromptUI",
+        # The mirror domain lists and «Open in …» settings (GGExtrasSettings, GGLinkMirrors; 2026-12-21).
+        "//Ghostgram/Features/Shared:GGFeaturesShared",
     ],
     visibility = [
         "//visibility:public",

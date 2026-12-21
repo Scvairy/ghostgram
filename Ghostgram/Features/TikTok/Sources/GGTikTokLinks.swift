@@ -1,4 +1,5 @@
 import Foundation
+import GGFeaturesShared
 
 /// The site a post comes from. The module started with TikTok; Instagram Reels and posts take the same
 /// path (owner 2026-12-20: «то же самое, что для TikTok, но для Instagram Reels»), each with its own switch.
@@ -46,91 +47,25 @@ enum GGTikTokLinks {
     /// Any `host/path` in text; which site it is (the site itself or one of its mirrors) is decided by its host.
     private static let finder: NSRegularExpression? = try? NSRegularExpression(pattern: "(?<![A-Za-z0-9_./@-])(?:https?://)?(?:[a-z0-9-]+\\.)+[a-z]{2,}/[^\\s<>\"'«»]+", options: [.caseInsensitive])
 
-    /// The user's list of mirror domains for a site (owner 2026-12-21: kkinstagram.com, tnktok.com): sites
-    /// people share instead of the original for a better Telegram preview. A mirror's link is read as the
-    /// original's (`kkinstagram.com/reel/X` → `www.instagram.com/reel/X`); nothing is ever requested from it.
-    /// Set by the module from its settings; main thread.
+    /// The user's mirror domains of a site (owner 2026-12-21: kkinstagram.com, tnktok.com): a mirror's link is
+    /// read as the original's (`kkinstagram.com/reel/X` → `www.instagram.com/reel/X`, `GGLinkMirrors`);
+    /// nothing is ever requested from it. Set by the module from `GGExtrasSettings`; main thread.
     static var mirrorDomains: (GGPostSource) -> [String] = { _ in [] }
-
-    /// Embed-fix mirrors known on 2026-12-21: the lists' defaults.
-    static let defaultTikTokMirrors: [String] = ["tnktok.com", "vxtiktok.com", "tfxktok.com", "tiktxk.com", "tiktokez.com"]
-    static let defaultInstagramMirrors: [String] = ["kkinstagram.com", "ddinstagram.com", "vxinstagram.com", "uuinstagram.com", "instagramez.com", "eeinstagram.com"]
-
-    /// The site's own domain a mirror stands for.
-    private static func canonicalDomain(_ source: GGPostSource) -> String {
-        switch source {
-        case .tikTok:
-            return "tiktok.com"
-        case .instagram:
-            return "instagram.com"
-        }
-    }
-
-    /// What a user typed into a mirror list, as a bare domain: no scheme, path, port or `www.`; nil when it
-    /// is not a domain or is the site itself.
-    static func normalizedMirrorDomain(_ input: String, source: GGPostSource) -> String? {
-        var value = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let schemeRange = value.range(of: "://") {
-            value = String(value[schemeRange.upperBound...])
-        }
-        if let end = value.firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" || $0 == ":" }) {
-            value = String(value[..<end])
-        }
-        while value.hasPrefix("www.") {
-            value.removeFirst(4)
-        }
-        while value.hasSuffix(".") {
-            value.removeLast()
-        }
-        let labels = value.split(separator: ".", omittingEmptySubsequences: false)
-        guard labels.count >= 2, labels.allSatisfy({ label in
-            return !label.isEmpty && label.count <= 63 && label.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
-        }) else {
-            return nil
-        }
-        if GGTikTokLinks.isOwnDomain(value, source: source) {
-            return nil
-        }
-        return value
-    }
-
-    private static func isOwnDomain(_ host: String, source: GGPostSource) -> Bool {
-        switch source {
-        case .tikTok:
-            return host == "tiktok.com" || host.hasSuffix(".tiktok.com")
-        case .instagram:
-            return host == "instagram.com" || host.hasSuffix(".instagram.com") || host == "instagr.am" || host == "www.instagr.am"
-        }
-    }
 
     /// `url` with a mirror's host replaced by the site's (`vm.tnktok.com` → `vm.tiktok.com`), or as it is.
     static func resolvingMirror(_ url: URL) -> URL {
-        guard let host = url.host?.lowercased() else {
-            return url
-        }
-        for source in [GGPostSource.tikTok, GGPostSource.instagram] {
-            if GGTikTokLinks.isOwnDomain(host, source: source) {
-                return url
+        return GGLinkMirrors.resolve(url, mirrors: { site in
+            switch site {
+            case .tikTok:
+                return GGTikTokLinks.mirrorDomains(.tikTok)
+            case .instagram:
+                return GGTikTokLinks.mirrorDomains(.instagram)
+            case .x:
+                return []
             }
-            for mirror in GGTikTokLinks.mirrorDomains(source) {
-                let mirror = mirror.lowercased()
-                guard !mirror.isEmpty, host == mirror || host.hasSuffix("." + mirror) else {
-                    continue
-                }
-                let prefix = String(host.dropLast(mirror.count))
-                // `kkinstagram.com` → `www.instagram.com`; a subdomain carries over (`vm.tnktok.com`).
-                let canonical = prefix.isEmpty ? "www." + GGTikTokLinks.canonicalDomain(source) : prefix + GGTikTokLinks.canonicalDomain(source)
-                guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-                    return url
-                }
-                components.host = canonical
-                components.scheme = "https"
-                components.port = nil
-                return components.url ?? url
-            }
-        }
-        return url
+        })
     }
+
     private static let itemIdPattern: NSRegularExpression? = try? NSRegularExpression(pattern: "/(?:video|photo|v)/([0-9]{6,25})(?:\\.html)?(?:[/?#]|$)", options: [.caseInsensitive])
     /// `/reel/<code>`, also under a username (`/<user>/reel/<code>`). Shortcodes are case-sensitive.
     private static let shortcodePattern: NSRegularExpression? = try? NSRegularExpression(pattern: "^/(?:[A-Za-z0-9._]{1,30}/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,60})(?:/|$)", options: [])
@@ -325,25 +260,7 @@ enum GGTikTokLinks {
         return URL(string: "https://www.tiktok.com/@_/video/" + itemId)
     }
 
-    /// Instagram's numeric media id from a shortcode (base64 digits, most significant first). Private posts
-    /// carry 28 more characters after the shortcode proper.
     static func instagramMediaId(shortcode: String) -> String? {
-        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
-        var code = Substring(shortcode)
-        if code.count > 28 {
-            code = code.dropLast(28)
-        }
-        var value: UInt64 = 0
-        for character in code {
-            guard let digit = alphabet.firstIndex(of: character) else {
-                return nil
-            }
-            let (shifted, overflow) = value.multipliedReportingOverflow(by: 64)
-            if overflow {
-                return nil
-            }
-            value = shifted + UInt64(digit)
-        }
-        return value == 0 ? nil : String(value)
+        return GGLinkMirrors.instagramMediaId(shortcode: shortcode)
     }
 }

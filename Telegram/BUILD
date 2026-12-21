@@ -1872,6 +1872,7 @@ plist_fragment(
         <string>comgooglemaps</string>
         <string>youtube</string>
         <string>twitter</string>
+        <string>snssdk1233</string>
         <string>vk</string>
         <string>waze</string>
         <string>googlechrome</string>

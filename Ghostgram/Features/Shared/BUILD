@@ -38,6 +38,7 @@ swift_test(
     name = "GGFeaturesSharedTests",
     srcs = [
         "Sources/Extras/GGAppLinks.swift",
+        "Sources/Extras/GGLinkMirrors.swift",
         "Sources/Extras/GGVideoControls.swift",
         "Sources/GhostMode/GGSendDelaySeconds.swift",
         "Sources/Messages/GGScrollToNextMerge.swift",

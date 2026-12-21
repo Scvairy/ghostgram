@@ -25,6 +25,8 @@ swift_library(
         "//submodules/AccountContext:AccountContext",
         "//submodules/ItemListUI:ItemListUI",
         "//submodules/PresentationDataUtils:PresentationDataUtils",
+        # The domain list screen's «add» prompt (GGDomainListScreen, 2026-12-21).
+        "//submodules/PromptUI:PromptUI",
         "//submodules/AppBundle:AppBundle",
         # Checkboxes of the expandable rows without a master switch (as in ItemListExpandableSwitchItem).
         "//submodules/CheckNode:CheckNode",
