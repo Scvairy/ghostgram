@@ -1,0 +1,9 @@
+{
+  "x.link.download": "Download from X",
+  "x.menu.enable": "Download X Videos",
+  "x.menu.enableInfo": "An X (Twitter) post link you send to a chat is downloaded at once",
+  "x.menu.footer": "Works with public posts: videos, GIFs and photos. If a post cannot be downloaded, your message goes as written. Tapping the circle in the panel cancels the send. For a link in any message, «Reply with Video» in the link menu (long press) sends the post to the chat as a reply to that message. Requests go to X only, signed out, without the app's cookies, through Telegram's proxy when one is on.",
+  "x.menu.header": "X (Twitter)",
+  "x.menu.keywords": "x twitter tweet post video gif photo download fxtwitter",
+  "x.strip.title": "X"
+}

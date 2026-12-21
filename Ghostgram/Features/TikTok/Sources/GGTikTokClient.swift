@@ -46,6 +46,8 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
             return "https://www.tiktok.com/"
         case .instagram:
             return "https://www.instagram.com/"
+        case .x:
+            return "https://x.com/"
         }
     }
     private static let maxPageBytes = 8 * 1024 * 1024
@@ -276,6 +278,48 @@ final class GGTikTokClient: NSObject, URLSessionDataDelegate, URLSessionDownload
                 switch result {
                 case let .success((json, _)):
                     completion(GGInstagramPage.item(fromJSON: json, shortcode: shortcode))
+                case let .failure(error):
+                    completion(.failure(error))
+                }
+            })
+        })
+    }
+
+    /// An X post by its id, as X's signed-out web app reads it: a guest token, then the post's GraphQL query.
+    func fetchTweet(id: String, completion: @escaping (Result<GGTikTokItem, GGTikTokError>) -> Void) {
+        guard let activate = GGXPage.guestActivateURL(), let tweetURL = GGXPage.tweetURL(id: id) else {
+            completion(.failure(.badLink))
+            return
+        }
+        var request = URLRequest(url: activate, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + GGXPage.bearerToken, forHTTPHeaderField: "Authorization")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        self.fetchText(request: request, completion: { [weak self] result in
+            guard let self else {
+                completion(.failure(.cancelled))
+                return
+            }
+            let token: String
+            switch result {
+            case let .success((json, _)):
+                guard let value = GGXPage.guestToken(fromJSON: json) else {
+                    completion(.failure(.parse))
+                    return
+                }
+                token = value
+            case let .failure(error):
+                completion(.failure(error))
+                return
+            }
+            var request = URLRequest(url: tweetURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
+            request.setValue("Bearer " + GGXPage.bearerToken, forHTTPHeaderField: "Authorization")
+            request.setValue(token, forHTTPHeaderField: "x-guest-token")
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+            self.fetchText(request: request, completion: { result in
+                switch result {
+                case let .success((json, _)):
+                    completion(GGXPage.item(fromJSON: json, id: id))
                 case let .failure(error):
                     completion(.failure(error))
                 }

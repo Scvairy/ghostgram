@@ -74,8 +74,8 @@ final class GGTikTokStrip: GGChatOverlay {
             }
         }
 
-        self.disposable.set((combineLatest(GGTikTokDownloads.shared.snapshots, GGTikTokSettings.isEnabled.signal, GGInstagramSettings.isEnabled.signal)
-        |> deliverOnMainQueue).start(next: { [weak self] snapshots, tikTokEnabled, instagramEnabled in
+        self.disposable.set((combineLatest(GGTikTokDownloads.shared.snapshots, GGTikTokSettings.isEnabled.signal, GGInstagramSettings.isEnabled.signal, GGXSettings.isEnabled.signal)
+        |> deliverOnMainQueue).start(next: { [weak self] snapshots, tikTokEnabled, instagramEnabled, xEnabled in
             guard let self else {
                 return
             }
@@ -86,6 +86,8 @@ final class GGTikTokStrip: GGChatOverlay {
                     return tikTokEnabled
                 case .instagram:
                     return instagramEnabled
+                case .x:
+                    return xEnabled
                 }
             }
             self.refresh(animated: true)
@@ -119,6 +121,8 @@ final class GGTikTokStrip: GGChatOverlay {
             title = GGStrings.TikTok.Strip.title
         case .instagram:
             title = GGStrings.Instagram.Strip.title
+        case .x:
+            title = GGStrings.X.Strip.title
         }
         if let author = job.author, !author.isEmpty {
             title += " · " + (author.hasPrefix("@") ? author : "@" + author)

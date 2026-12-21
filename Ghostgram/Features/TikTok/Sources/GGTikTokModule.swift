@@ -26,6 +26,7 @@ enum GGTikTokSettings {
         let _ = GGTikTokSettings.autoSend
         let _ = GGTikTokSettings.saveToPhotos
         GGInstagramSettings.declare()
+        GGXSettings.declare()
     }
 
     /// The site's mirror list (shared with «Open in …», `GGExtrasSettings`).
@@ -35,6 +36,8 @@ enum GGTikTokSettings {
             return GGExtrasSettings.tikTokMirrors
         case .instagram:
             return GGExtrasSettings.instagramMirrors
+        case .x:
+            return GGExtrasSettings.xMirrors
         }
     }
 
@@ -44,6 +47,8 @@ enum GGTikTokSettings {
             return GGTikTokSettings.isEnabled.value
         case .instagram:
             return GGInstagramSettings.isEnabled.value
+        case .x:
+            return GGXSettings.isEnabled.value
         }
     }
 
@@ -53,6 +58,8 @@ enum GGTikTokSettings {
             return GGTikTokSettings.autoSend.value
         case .instagram:
             return GGInstagramSettings.autoSend.value
+        case .x:
+            return GGXSettings.autoSend.value
         }
     }
 
@@ -62,6 +69,8 @@ enum GGTikTokSettings {
             return GGTikTokSettings.saveToPhotos.value
         case .instagram:
             return GGInstagramSettings.saveToPhotos.value
+        case .x:
+            return GGXSettings.saveToPhotos.value
         }
     }
 
@@ -73,6 +82,9 @@ enum GGTikTokSettings {
         }
         if GGInstagramSettings.isEnabled.value {
             result.insert(.instagram)
+        }
+        if GGXSettings.isEnabled.value {
+            result.insert(.x)
         }
         return result
     }
@@ -90,6 +102,19 @@ enum GGInstagramSettings {
         let _ = GGInstagramSettings.isEnabled
         let _ = GGInstagramSettings.autoSend
         let _ = GGInstagramSettings.saveToPhotos
+    }
+}
+
+/// The same three switches for X posts (owner 2026-12-21), with the same defaults.
+enum GGXSettings {
+    static let isEnabled = GGSetting<Bool>("x.isEnabled", default: false)
+    static let autoSend = GGSetting<Bool>("x.autoSend", default: true)
+    static let saveToPhotos = GGSetting<Bool>("x.saveToPhotos", default: false)
+
+    static func declare() {
+        let _ = GGXSettings.isEnabled
+        let _ = GGXSettings.autoSend
+        let _ = GGXSettings.saveToPhotos
     }
 }
 
@@ -164,6 +189,8 @@ public enum GGTikTokModule {
                 title = GGStrings.TikTok.Link.download
             case .instagram:
                 title = GGStrings.Instagram.Link.download
+            case .x:
+                title = GGStrings.X.Link.download
             }
             return [
                 GGExtrasLinkAction(title: title, iconName: "Chat/Context Menu/Download", action: {
@@ -184,7 +211,7 @@ public enum GGTikTokModule {
             switch link {
             case let .short(value), let .instagramShare(value):
                 shortURL = value
-            case .item, .instagram:
+            case .item, .instagram, .tweet:
                 return false
             }
             let source = link.source
@@ -204,6 +231,8 @@ public enum GGTikTokModule {
                             postURL = GGTikTokLinks.itemId(in: finalURL).flatMap { URL(string: "https://www.tiktok.com/@_/video/" + $0) }
                         case .instagram:
                             postURL = GGTikTokLinks.instagramShortcode(in: finalURL).flatMap { URL(string: "https://www.instagram.com/p/" + $0 + "/") }
+                        case .x:
+                            postURL = nil
                         }
                         deepLink = postURL.flatMap { GGAppLinks.deepLink(for: $0, youtube: false, twitter: false, instagram: source == .instagram, tikTok: source == .tikTok) }
                     }
@@ -244,12 +273,25 @@ func ggTikTokTopChat(context: AccountContext) -> ChatLocation? {
 enum GGTikTokMenu {
     static let section = GGMenuSectionID("tikTok.main")
     static let instagramSection = GGMenuSectionID("instagram.main")
+    static let xSection = GGMenuSectionID("x.main")
+    static let xMirrorsTab = GGMenuTabID("x.mirrors")
     static let tikTokMirrorsTab = GGMenuTabID("tikTok.mirrors")
     static let instagramMirrorsTab = GGMenuTabID("instagram.mirrors")
 
     private static func registerMirrors(source: GGPostSource, tab: GGMenuTabID, section: GGMenuSectionID, id: String, isVisible: @escaping (GGMenuContext) -> Bool) {
-        let site: GGLinkMirrors.Site = source == .tikTok ? .tikTok : .instagram
-        let siteName = source == .tikTok ? "TikTok" : "Instagram"
+        let site: GGLinkMirrors.Site
+        let siteName: String
+        switch source {
+        case .tikTok:
+            site = .tikTok
+            siteName = "TikTok"
+        case .instagram:
+            site = .instagram
+            siteName = "Instagram"
+        case .x:
+            site = .x
+            siteName = "X"
+        }
         GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: tab, parent: .tab(.mediaDownloads), title: { GGStrings.Mirrors.title }, makeScreen: { context in
             return ggMakeDomainListScreen(menuContext: context, setting: GGExtrasSettings.mirrors(for: site), defaults: site.defaultMirrors, normalize: { GGLinkMirrors.normalizedDomain($0, site: site) }, footer: { GGStrings.Mirrors.footer(site: siteName) })
         }, searchKeywords: { [GGStrings.Mirrors.keywords] }))
@@ -320,5 +362,36 @@ enum GGTikTokMenu {
             isVisible: isInstagramEnabled
         ))
         GGTikTokMenu.registerMirrors(source: .instagram, tab: GGTikTokMenu.instagramMirrorsTab, section: GGTikTokMenu.instagramSection, id: "instagram.mirrors", isVisible: isInstagramEnabled)
+
+        GGMenuRegistry.register(section: GGMenuSectionDescriptor(id: GGTikTokMenu.xSection, screen: .tab(.mediaDownloads), order: 370, header: { GGStrings.X.Menu.header }, footer: { _ in GGStrings.X.Menu.footer }))
+        GGMenuRegistry.register(GGMenuRow(
+            id: "x.isEnabled",
+            section: GGTikTokMenu.xSection,
+            order: 100,
+            title: { GGStrings.X.Menu.enable },
+            subtitle: { GGStrings.X.Menu.enableInfo },
+            kind: .toggle(.global(GGXSettings.isEnabled)),
+            searchKeywords: { [GGStrings.X.Menu.keywords] }
+        ))
+        let isXEnabled: (GGMenuContext) -> Bool = { _ in GGXSettings.isEnabled.value }
+        GGMenuRegistry.register(GGMenuRow(
+            id: "x.autoSend",
+            section: GGTikTokMenu.xSection,
+            order: 200,
+            title: { GGStrings.TikTok.Menu.autoSend },
+            subtitle: { GGStrings.TikTok.Menu.autoSendInfo },
+            kind: .toggle(.global(GGXSettings.autoSend)),
+            isVisible: isXEnabled
+        ))
+        GGMenuRegistry.register(GGMenuRow(
+            id: "x.saveToPhotos",
+            section: GGTikTokMenu.xSection,
+            order: 300,
+            title: { GGStrings.TikTok.Menu.saveToPhotos },
+            subtitle: { GGStrings.TikTok.Menu.saveToPhotosInfo },
+            kind: .toggle(.global(GGXSettings.saveToPhotos)),
+            isVisible: isXEnabled
+        ))
+        GGTikTokMenu.registerMirrors(source: .x, tab: GGTikTokMenu.xMirrorsTab, section: GGTikTokMenu.xSection, id: "x.mirrors", isVisible: isXEnabled)
     }
 }

@@ -6,9 +6,13 @@ import GGFeaturesShared
 enum GGPostSource: Equatable, Hashable {
     case tikTok
     case instagram
+    /// X (Twitter) posts with videos or photos (owner 2026-12-21: «make x/twitter videos downloader»).
+    case x
+
+    static let all: [GGPostSource] = [.tikTok, .instagram, .x]
 }
 
-/// A TikTok or Instagram link as it was found in text.
+/// A TikTok, Instagram or X link as it was found in text.
 enum GGTikTokLink: Equatable {
     /// The post's id is in the link itself (`/@user/video/<id>`, `/@user/photo/<id>`, `m.tiktok.com/v/<id>.html`).
     case item(id: String)
@@ -18,6 +22,8 @@ enum GGTikTokLink: Equatable {
     case instagram(shortcode: String)
     /// An Instagram share link (`instagram.com/share/reel/<token>`): the shortcode is known after its redirect.
     case instagramShare(URL)
+    /// An X post by its id (`x.com/<user>/status/<id>`, `twitter.com/…`, `/i/web/status/<id>`).
+    case tweet(id: String)
 
     var source: GGPostSource {
         switch self {
@@ -25,6 +31,8 @@ enum GGTikTokLink: Equatable {
             return .tikTok
         case .instagram, .instagramShare:
             return .instagram
+        case .tweet:
+            return .x
         }
     }
 
@@ -39,6 +47,8 @@ enum GGTikTokLink: Equatable {
             return "instagram:" + shortcode
         case let .instagramShare(url):
             return "instagramShare:" + url.absoluteString
+        case let .tweet(id):
+            return "tweet:" + id
         }
     }
 }
@@ -61,11 +71,13 @@ enum GGTikTokLinks {
             case .instagram:
                 return GGTikTokLinks.mirrorDomains(.instagram)
             case .x:
-                return []
+                return GGTikTokLinks.mirrorDomains(.x)
             }
         })
     }
 
+    /// `/<user>/status/<id>` (also `/statuses/`, `/i/web/status/<id>`, with `/video/1` or `/photo/1` after it).
+    private static let tweetPattern: NSRegularExpression? = try? NSRegularExpression(pattern: "^/(?:[A-Za-z0-9_]{1,15}|i/web)/status(?:es)?/([0-9]{1,25})(?:[/?#]|$)", options: [.caseInsensitive])
     private static let itemIdPattern: NSRegularExpression? = try? NSRegularExpression(pattern: "/(?:video|photo|v)/([0-9]{6,25})(?:\\.html)?(?:[/?#]|$)", options: [.caseInsensitive])
     /// `/reel/<code>`, also under a username (`/<user>/reel/<code>`). Shortcodes are case-sensitive.
     private static let shortcodePattern: NSRegularExpression? = try? NSRegularExpression(pattern: "^/(?:[A-Za-z0-9._]{1,30}/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,60})(?:/|$)", options: [])
@@ -79,6 +91,8 @@ enum GGTikTokLinks {
             result = ["tiktok"]
         case .instagram:
             result = ["instagram", "instagr.am"]
+        case .x:
+            result = ["x.com", "twitter.com"]
         }
         result.append(contentsOf: GGTikTokLinks.mirrorDomains(source))
         return result
@@ -119,6 +133,9 @@ enum GGTikTokLinks {
         case .instagram:
             // The site, and the CDNs its media come from (`scontent-*.cdninstagram.com`, `*.fna.fbcdn.net`).
             return isDomain("instagram.com") || isDomain("instagr.am") || isDomain("cdninstagram.com") || isDomain("fbcdn.net")
+        case .x:
+            // The site and its API (`api.x.com`), and its media (`video.twimg.com`, `pbs.twimg.com`).
+            return isDomain("x.com") || isDomain("twitter.com") || isDomain("twimg.com")
         }
     }
 
@@ -181,6 +198,12 @@ enum GGTikTokLinks {
             }
             return nil
         }
+        if host == "x.com" || host == "www.x.com" || host == "mobile.x.com" || host == "twitter.com" || host == "www.twitter.com" || host == "mobile.twitter.com" {
+            if let id = GGTikTokLinks.firstGroup(GGTikTokLinks.tweetPattern, in: url.path) {
+                return .tweet(id: id)
+            }
+            return nil
+        }
         return nil
     }
 
@@ -228,7 +251,7 @@ enum GGTikTokLinks {
     }
 
     /// Every post of `sources` linked in a text, in order, without repeats.
-    static func links(in text: String, sources: Set<GGPostSource> = [.tikTok, .instagram]) -> [GGTikTokLink] {
+    static func links(in text: String, sources: Set<GGPostSource> = Set(GGPostSource.all)) -> [GGTikTokLink] {
         guard GGTikTokLinks.mayContainLinks(text, sources: sources) else {
             return []
         }
@@ -242,7 +265,7 @@ enum GGTikTokLinks {
     /// `text` without its post links of `sources`: the caption of the video sent in the message's place.
     /// Other links (a profile, another site) stay. Spaces left around a link collapse; nothing but the
     /// links → "".
-    static func removingLinks(from text: String, sources: Set<GGPostSource> = [.tikTok, .instagram]) -> String {
+    static func removingLinks(from text: String, sources: Set<GGPostSource> = Set(GGPostSource.all)) -> String {
         var result = text
         for match in GGTikTokLinks.matches(in: text, sources: sources).reversed() {
             result.replaceSubrange(match.range, with: " ")

@@ -10198,11 +10198,6 @@ public enum GGStrings {
             return GGLocalization.shared.format("mirrors.footer", [("site", site)])
         }
 
-        /// Sites people share instead of X for a better preview in Telegram (embed fixers). With «Open in X» their links open in the X app. Subdomains count too.
-        public static var footerX: Swift.String {
-            return GGLocalization.shared.string("mirrors.footerX")
-        }
-
         /// Links on these sites are read as the original's
         public static var info: Swift.String {
             return GGLocalization.shared.string("mirrors.info")
@@ -12698,6 +12693,49 @@ public enum GGStrings {
             /// {value} st
             public static func semitones(value: Swift.String) -> Swift.String {
                 return GGLocalization.shared.format("voice.unit.semitones", [("value", value)])
+            }
+        }
+    }
+
+    public enum X {
+        public enum Link {
+            /// Download from X
+            public static var download: Swift.String {
+                return GGLocalization.shared.string("x.link.download")
+            }
+        }
+
+        public enum Menu {
+            /// Download X Videos
+            public static var enable: Swift.String {
+                return GGLocalization.shared.string("x.menu.enable")
+            }
+
+            /// An X (Twitter) post link you send to a chat is downloaded at once
+            public static var enableInfo: Swift.String {
+                return GGLocalization.shared.string("x.menu.enableInfo")
+            }
+
+            /// Works with public posts: videos, GIFs and photos. If a post cannot be downloaded, your message goes as written. Tapping the circle in the panel cancels the s...
+            public static var footer: Swift.String {
+                return GGLocalization.shared.string("x.menu.footer")
+            }
+
+            /// X (Twitter)
+            public static var header: Swift.String {
+                return GGLocalization.shared.string("x.menu.header")
+            }
+
+            /// x twitter tweet post video gif photo download fxtwitter
+            public static var keywords: Swift.String {
+                return GGLocalization.shared.string("x.menu.keywords")
+            }
+        }
+
+        public enum Strip {
+            /// X
+            public static var title: Swift.String {
+                return GGLocalization.shared.string("x.strip.title")
             }
         }
     }

@@ -312,6 +312,8 @@ final class GGTikTokDownloads {
             return "tiktok"
         case .instagram:
             return "instagram"
+        case .x:
+            return "x"
         }
     }
 
@@ -379,6 +381,10 @@ final class GGTikTokDownloads {
             })
         case let .instagram(shortcode):
             self.fetchInstagramPost(jobId: jobId, client: client, shortcode: shortcode)
+        case let .tweet(id):
+            client.fetchTweet(id: id, completion: { [weak self] result in
+                self?.receiveItem(jobId: jobId, client: client, result: result)
+            })
         case let .instagramShare(url):
             client.resolveShortLink(url, completion: { [weak self] result in
                 Queue.mainQueue().async {
