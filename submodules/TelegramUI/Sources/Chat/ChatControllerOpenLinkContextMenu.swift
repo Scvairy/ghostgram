@@ -475,7 +475,7 @@ extension ChatControllerImpl {
             )
 
             // GHOST: «Переслать» / «Поделиться» for the link (GGExtrasUIHooks.linkActions)
-            for ggAction in GGExtrasUIHooks.actions(forLink: GGExtrasLinkContext(context: self.context, url: url, present: { [weak self] c in self?.present(c, in: .window(.root)) })) { items.append(.action(ContextMenuActionItem(text: ggAction.title, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: ggAction.iconName), color: theme.contextMenu.primaryColor) }, action: { _, f in f(.default); ggAction.action() }))) }
+            for ggAction in GGExtrasUIHooks.actions(forLink: GGExtrasLinkContext(context: self.context, url: url, messageId: message.id, threadId: message.threadId ?? self.chatLocation.threadId, present: { [weak self] c in self?.present(c, in: .window(.root)) })) { items.append(.action(ContextMenuActionItem(text: ggAction.title, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: ggAction.iconName), color: theme.contextMenu.primaryColor) }, action: { _, f in f(.default); ggAction.action() }))) }
             if canAddToReadingList {
                 items.append(
                     .action(ContextMenuActionItem(text: self.presentationData.strings.Conversation_AddToReadingList, icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadingList"), color: theme.contextMenu.primaryColor) }, action: { _, f in

@@ -163,6 +163,21 @@ final class GGTikTokDownloads {
         }
     }
 
+    /// «Ответить видео» in the menu of a link in a message: the post is downloaded and sent to that message's
+    /// chat as a reply to it (main thread). Photos as the setting says. Always a job of its own; if the post
+    /// cannot be downloaded, nothing is sent and the strip offers «Повторить».
+    func startAsReply(link: GGTikTokLink, context: AccountContext, messageId: EngineMessage.Id, threadId: Int64?) {
+        assert(Thread.isMainThread)
+        guard GGTikTokSettings.isEnabled(for: link.source) else {
+            return
+        }
+        let job = Job(id: self.nextId, link: link, accountPeerId: context.account.peerId, peerId: messageId.peerId, threadId: threadId, autoSend: true, saveToPhotos: GGTikTokSettings.savesToPhotos(for: link.source), context: context)
+        self.nextId += 1
+        job.replyToMessageId = messageId
+        self.jobs.append(job)
+        self.run(job)
+    }
+
     /// `autoSend`: sent to `peerId` once downloaded; `saveToPhotos`: added to Photos. «Скачать без водяного
     /// знака» in a link's menu is an explicit download: Photos, and «Отправить» in the strip.
     func start(link: GGTikTokLink, context: AccountContext, peerId: EnginePeer.Id?, threadId: Int64?, autoSend: Bool = false, saveToPhotos: Bool = true) {

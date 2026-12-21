@@ -11332,6 +11332,11 @@ public enum GGStrings {
             public static var download: Swift.String {
                 return GGLocalization.shared.string("tikTok.link.download")
             }
+
+            /// Reply with Video
+            public static var replyWithVideo: Swift.String {
+                return GGLocalization.shared.string("tikTok.link.replyWithVideo")
+            }
         }
 
         public enum Menu {
@@ -11355,7 +11360,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("tikTok.menu.enableInfo")
             }
 
-            /// If the video cannot be downloaded, your message goes as written. Tapping the circle in the panel cancels the send. For links in other messages, use «Download...
+            /// If the video cannot be downloaded, your message goes as written. Tapping the circle in the panel cancels the send. For a link in any message, «Reply with Vid...
             public static var footer: Swift.String {
                 return GGLocalization.shared.string("tikTok.menu.footer")
             }

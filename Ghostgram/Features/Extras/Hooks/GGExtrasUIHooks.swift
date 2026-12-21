@@ -22,12 +22,18 @@ public enum GGExtrasSelectionAction {
 public struct GGExtrasLinkContext {
     public let context: AccountContext
     public let url: String
+    /// The message the link is in, when the menu was opened on one.
+    public let messageId: EngineMessage.Id?
+    /// The forum topic or thread of that message.
+    public let threadId: Int64?
     /// Presents a controller over the chat (`in: .window(.root)`).
     public let present: (ViewController) -> Void
 
-    public init(context: AccountContext, url: String, present: @escaping (ViewController) -> Void) {
+    public init(context: AccountContext, url: String, messageId: EngineMessage.Id? = nil, threadId: Int64? = nil, present: @escaping (ViewController) -> Void) {
         self.context = context
         self.url = url
+        self.messageId = messageId
+        self.threadId = threadId
         self.present = present
     }
 }

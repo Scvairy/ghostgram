@@ -153,6 +153,15 @@ public enum GGTikTokModule {
                 return []
             }
             let context = link.context
+            // A link in a message (owner 2026-12-21: «send video with reply to original message with link»):
+            // the post goes to that chat as a reply to the message, the same «Видео вместо ссылки» job.
+            if let messageId = link.messageId {
+                return [
+                    GGExtrasLinkAction(title: GGStrings.TikTok.Link.replyWithVideo, iconName: "Chat/Context Menu/Reply", action: {
+                        GGTikTokDownloads.shared.startAsReply(link: tikTokLink, context: context, messageId: messageId, threadId: link.threadId)
+                    })
+                ]
+            }
             let title: String
             switch tikTokLink.source {
             case .tikTok:
