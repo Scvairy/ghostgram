@@ -137,12 +137,26 @@ enum GGFolderMenu {
                 })
             }
         }
-        return .action(ContextMenuActionItem(text: title.text, entities: title.entities, enableEntityAnimations: title.enableAnimations, textColor: isLast ? .disabled : .primary, icon: { theme in
-            guard isIncluded else {
-                return nil
-            }
-            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: theme.contextMenu.primaryColor.withMultipliedAlpha(isLast ? 0.4 : 1.0))
+        return .action(ContextMenuActionItem(text: title.text, entities: title.entities, enableEntityAnimations: title.enableAnimations, textColor: isLast ? .disabled : .primary, icon: { _ in
+            return nil
+        }, additionalLeftIcon: { theme in
+            // Despite its name, this icon is drawn at the row's right edge.
+            return isIncluded ? self.checkIcon(color: theme.contextMenu.primaryColor.withMultipliedAlpha(isLast ? 0.4 : 1.0)) : nil
         }, action: action, accessibilityIsSelected: isIncluded))
+    }
+
+    /// The row leaves no room between a long title and its right icon, so the image has it.
+    private static func checkIcon(color: UIColor) -> UIImage? {
+        guard let image = generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: color) else {
+            return nil
+        }
+        let spacing: CGFloat = 8.0
+        return generateImage(CGSize(width: image.size.width + spacing, height: image.size.height), rotatedContext: { size, context in
+            context.clear(CGRect(origin: CGPoint(), size: size))
+            UIGraphicsPushContext(context)
+            image.draw(at: CGPoint(x: spacing, y: 0.0))
+            UIGraphicsPopContext()
+        })
     }
 
     private static func toggle(context: AccountContext, peerId: EnginePeer.Id, folderId: Int32, wasIncluded: Bool, controller: ViewController?) {
