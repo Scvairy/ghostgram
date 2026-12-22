@@ -1292,7 +1292,8 @@ extension PeerInfoScreenNode {
                 
                 let sourceView = sourceNode.view
                 
-                let contextController = makeContextController(presentationData: self.presentationData, source: .reference(PeerInfoContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: items |> map { ContextController.Items(content: .list($0)) }, gesture: gesture)
+                // GHOST: the context draws custom emoji in menu titles, e.g. folder names (GGFolderMenu).
+                let contextController = makeContextController(context: self.context, presentationData: self.presentationData, source: .reference(PeerInfoContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: items |> map { ContextController.Items(content: .list($0)) }, gesture: gesture)
                 contextController.dismissed = { [weak self] in
                     if let strongSelf = self {
                         strongSelf.state = strongSelf.state.withHighlightedButton(nil)

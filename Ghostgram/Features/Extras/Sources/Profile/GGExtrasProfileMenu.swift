@@ -12,7 +12,7 @@ import GGCore
 import GGHooks
 import GGFeaturesShared
 
-/// Items GGExtras adds to the «…» menu of a group's or channel's profile (GGPeerInfoHooks.menuItems):
+/// Items GGExtras adds to the «…» menu of a profile (GGPeerInfoHooks.menuItems): «Папки» for every chat,
 /// «Недавние действия» for admins, «Администраторы» for every member of a group, «Показать закреп».
 enum GGExtrasProfileMenu {
     static func register() {
@@ -27,6 +27,9 @@ enum GGExtrasProfileMenu {
         }
         let chatPeer = info.chatPeer ?? info.peer
         var items: [ContextMenuItem] = []
+        if let folders = GGFolderMenu.item(info) {
+            items.append(folders)
+        }
         if case let .channel(channel) = chatPeer {
             let isAdmin = channel.adminRights != nil || channel.flags.contains(.isCreator)
             if GGExtrasSettings.recentActionsShortcut.value && isAdmin {
