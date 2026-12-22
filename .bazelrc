@@ -28,6 +28,12 @@ build:macos --strategy=SwiftCompile=worker
 common:macos --features=swift.use_global_module_cache
 common:macos --features=oso_prefix_is_pwd
 
+# GHOST: keep linked binaries and app bundles out of the disk cache (Make.py --cacheDir). Every build made
+# four new copies of the whole app there (2.7 GB); they are rebuilt from cached objects. Compiled objects
+# stay cached, up to 40 GB: the server drops the oldest after 5 idle minutes.
+common:macos --modify_execution_info=^(ObjcLink|CppLink|BundleApp|BundleTreeApp|ProcessAndSign|SignBinary|ObjcBinarySymbolStrip|DsymDwarf)$=+no-cache
+common:macos --experimental_disk_cache_gc_max_size=40G
+
 # GHOST: pin bazel to the xcode-select'ed Xcode (macOS 27 LaunchServices reports only the newest
 # one). build-system/GGXcodeConfig.sh writes this file; it is gitignored and optional.
 try-import %workspace%/build-system/GGXcode.bazelrc
