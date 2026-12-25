@@ -132,7 +132,14 @@ public final class CallController: ViewController {
     
     private let idleTimerExtensionDisposable = MetaDisposable()
     
-    public var restoreUIForPictureInPicture: ((@escaping (Bool) -> Void) -> Void)?
+    /// The call's Picture in Picture window, owned by `SharedAccountContext` for the whole call.
+    public weak var pictureInPictureCoordinator: CallPictureInPictureCoordinator? {
+        didSet {
+            if self.isNodeLoaded, let displayNode = self.displayNode as? CallControllerNodeV2 {
+                displayNode.pictureInPictureCoordinator = self.pictureInPictureCoordinator
+            }
+        }
+    }
     
     public var onViewDidAppear: (() -> Void)?
     public var onViewDidDisappear: (() -> Void)?
@@ -227,13 +234,7 @@ public final class CallController: ViewController {
         self.displayNode = displayNode
         self.isContentsReady.set(displayNode.isReady.get())
         
-        displayNode.restoreUIForPictureInPicture = { [weak self] completion in
-            guard let self, let restoreUIForPictureInPicture = self.restoreUIForPictureInPicture else {
-                completion(false)
-                return
-            }
-            restoreUIForPictureInPicture(completion)
-        }
+        displayNode.pictureInPictureCoordinator = self.pictureInPictureCoordinator
         self.displayNodeDidLoad()
         
         self.controllerNode.toggleMute = { [weak self] in
@@ -294,7 +295,11 @@ public final class CallController: ViewController {
         }
         
         self.controllerNode.back = { [weak self] in
-            let _ = self?.dismiss()
+            guard let self else {
+                return
+            }
+            let _ = self.dismiss()
+            self.pictureInPictureCoordinator?.screenWillClose()
         }
         
         displayNode.conferenceAddParticipant = { [weak self] in
@@ -377,6 +382,7 @@ public final class CallController: ViewController {
                 return
             }
             self.notifyDismissed()
+            self.pictureInPictureCoordinator?.screenWillClose()
         }
         self.controllerNode.dismissedInteractively = { [weak self] in
             guard let self else {
@@ -427,6 +433,10 @@ public final class CallController: ViewController {
         
         self.idleTimerExtensionDisposable.set(self.sharedContext.applicationBindings.pushIdleTimerExtension())
         
+        if let pictureInPictureCoordinator = self.pictureInPictureCoordinator {
+            pictureInPictureCoordinator.screenDidAppear(sourceView: (self.displayNode as? CallControllerNodeV2)?.pictureInPictureSourceView ?? self.view)
+        }
+        
         DispatchQueue.main.async { [weak self] in
             self?.onViewDidAppear?()
         }
@@ -436,6 +446,8 @@ public final class CallController: ViewController {
         super.viewDidDisappear(animated)
         
         self.idleTimerExtensionDisposable.set(nil)
+        
+        self.pictureInPictureCoordinator?.screenDidDisappear()
         
         self.notifyDismissed()
     }

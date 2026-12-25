@@ -64,6 +64,7 @@ swift_library(
         "//submodules/TelegramUI/Components/EdgeEffect",
         "//submodules/TelegramUI/Components/LiquidLens",
         "//submodules/TelegramUI/Components/TabSelectionRecognizer",
+        "//submodules/TelegramUI/Components/GridPinchZoom:GridPinchZoom",
     ],
     visibility = [
         "//visibility:public",
@@ -79,6 +80,10 @@ swift_library(
     deps = [
         ":EntityKeyboard",
         "//submodules/Display:Display",
+        "//submodules/TelegramCore:TelegramCore",
+        "//submodules/AccountContext:AccountContext",
+        "//submodules/TelegramUI/Components/BatchVideoRendering",
+        "//submodules/TelegramUI/Components/GridPinchZoom:GridPinchZoom",
     ],
 )
 

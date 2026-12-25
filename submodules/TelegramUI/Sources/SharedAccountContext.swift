@@ -23,6 +23,7 @@ import SettingsModel
 import ChatListV2Screen
 import PeerInfoUI
 import SettingsUI
+import SimBindingScreen
 import PasscodeUI
 import UrlHandling
 import LegacyMediaPickerUI
@@ -58,6 +59,7 @@ import StatisticsUI
 import ChatHistoryEntry
 import ChatMessageItem
 import ChatMessageItemImpl
+import DatabaseKey
 import ChatRecentActionsController
 import PeerInfoScreen
 import PeerInfoPaneNode
@@ -102,6 +104,7 @@ import WalletInfoScreen
 import WalletConnectScreen
 import WalletContext
 import WalletTransactionScreen
+import WalletUsernameCollectibleComponent
 import WalletCollectibleScreen
 import WalletPeerSelectionScreen
 import ContentReportScreen
@@ -264,6 +267,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     private var groupCallDisposable: Disposable?
     
     private var callController: CallController?
+    /// The current call's Picture in Picture window (`TelegramCallsUI/CLAUDE.md`, "Picture in Picture"): it lives as
+    /// long as the call, not its screen.
+    private var callPictureInPictureCoordinator: CallPictureInPictureCoordinator?
     
     private var currentCall: PresentationCurrentCall?
     
@@ -371,6 +377,13 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     
     private weak var appDelegate: AppDelegate?
     
+    /// The database key's move (main app only), run once per launch when every account has opened, and again by an app
+    /// configuration with its kill switch on (`AccountContextImpl`).
+    let databaseKeyMigration: DatabaseKeyMigration?
+    /// Whether this launch's move has run (trigger 1, below). Read and written on the main queue only: the accounts
+    /// handler sets it, and `AccountContextImpl`'s configuration handler reads it.
+    private(set) var didRunDatabaseKeyMigration = false
+    
     private var invalidatedApsToken: Data?
     
     private let energyUsageAutomaticDisposable = MetaDisposable()
@@ -424,9 +437,13 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         if applicationBindings.isMainApp {
             self.locationManager = DeviceLocationManager(queue: Queue.mainQueue())
             self.contactDataManager = DeviceContactDataManagerImpl(accountManager: accountManager)
+            // The main app's `appBundleId` is the base bundle id (AppDelegate), whose app group names the key's
+            // keychain access group. `encryptionParameters` holds the key AppDelegate resolved this launch.
+            self.databaseKeyMigration = DatabaseKeyMigration(rootPath: rootPath, baseAppBundleId: applicationBindings.appBundleId, resolvedKey: encryptionParameters.key.data + encryptionParameters.salt.data, accountManager: accountManager)
         } else {
             self.locationManager = nil
             self.contactDataManager = nil
+            self.databaseKeyMigration = nil
         }
         
         self._currentPresentationData = Atomic(value: initialPresentationDataAndSettings.presentationData)
@@ -738,7 +755,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             var addedAuthSignal: Signal<UnauthorizedAccount?, NoError> = .single(nil)
             for (id, attributes) in records {
                 if self.activeAccountsValue?.accounts.firstIndex(where: { $0.0 == id}) == nil {
-                    addedSignals.append((id, accountWithId(accountManager: accountManager, networkArguments: networkArguments, id: id, encryptionParameters: encryptionParameters, supplementary: !applicationBindings.isMainApp, isSupportUser: attributes.isSupportUser, rootPath: rootPath, beginWithTestingEnvironment: attributes.isTestingEnvironment, backupData: attributes.backupData, auxiliaryMethods: makeTelegramAccountAuxiliaryMethods(uploadInBackground: appDelegate?.uploadInBackround))
+                    addedSignals.append((id, accountWithId(accountManager: accountManager, networkArguments: networkArguments, id: id, encryptionParameters: encryptionParameters, supplementary: !applicationBindings.isMainApp, isSupportUser: attributes.isSupportUser, rootPath: rootPath, beginWithTestingEnvironment: attributes.isTestingEnvironment, backupData: attributes.backupData, auxiliaryMethods: makeTelegramAccountAuxiliaryMethods(uploadInBackground: appDelegate?.uploadInBackround), encryptsDatabase: applicationBindings.isMainApp)
                     |> mapToSignal { result -> Signal<AddedAccountResult, NoError> in
                         switch result {
                             case let .authorized(account):
@@ -773,7 +790,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 }
             }
             if let authRecord = authRecord, authRecord.0 != self.activeAccountsValue?.currentAuth?.id {
-                addedAuthSignal = accountWithId(accountManager: accountManager, networkArguments: networkArguments, id: authRecord.0, encryptionParameters: encryptionParameters, supplementary: !applicationBindings.isMainApp, isSupportUser: false, rootPath: rootPath, beginWithTestingEnvironment: authRecord.1, backupData: nil, auxiliaryMethods: makeTelegramAccountAuxiliaryMethods(uploadInBackground: appDelegate?.uploadInBackround))
+                addedAuthSignal = accountWithId(accountManager: accountManager, networkArguments: networkArguments, id: authRecord.0, encryptionParameters: encryptionParameters, supplementary: !applicationBindings.isMainApp, isSupportUser: false, rootPath: rootPath, beginWithTestingEnvironment: authRecord.1, backupData: nil, auxiliaryMethods: makeTelegramAccountAuxiliaryMethods(uploadInBackground: appDelegate?.uploadInBackround), encryptsDatabase: applicationBindings.isMainApp)
                 |> mapToSignal { result -> Signal<UnauthorizedAccount?, NoError> in
                     switch result {
                         case let .unauthorized(account):
@@ -976,6 +993,23 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     self.activeAccountsPromise.set(.single(self.activeAccountsValue!))
                     
                     self.performAccountSettingsImportIfNecessary()
+                }
+                
+                // The database key's move, once per launch, at the first publication with a context for every record,
+                // with the kill switch as the accounts' stored configurations have it. A record removed above (opened
+                // unauthorized, or a duplicate) leaves this pass short of one; the pass its removal causes publishes
+                // nothing new, but finds every remaining record open.
+                if self.didPublishActiveAccounts, !self.didRunDatabaseKeyMigration, let databaseKeyMigration = self.databaseKeyMigration {
+                    let openAccounts = self.activeAccountsValue!.accounts
+                    if records.keys.allSatisfy({ id in openAccounts.contains(where: { $0.0 == id }) }) {
+                        self.didRunDatabaseKeyMigration = true
+                        let killSwitchValues = openAccounts.map { _, context, _ -> (isTestingEnvironment: Bool, value: Any?) in
+                            return (isTestingEnvironment: context.account.testingEnvironment, value: context.currentAppConfiguration.with { $0 }.data?[DatabaseKeyMigration.killSwitchKey])
+                        }
+                        // GHOST: always as under Telegram's kill switch: the key file stays beside the keychain item. Without it a
+                        // build older than 13.5.2 installed over this one makes a new key and deletes the account databases.
+                        databaseKeyMigration.run(killSwitch: databaseKeyKillSwitchIsOn(accounts: killSwitchValues, debugOverride: DatabaseKeyMigration.debugKillSwitchOverride || DatabaseKeyMigration.ggKeepsKeyFile))
+                    }
                 }
                 
                 if self.activeAccountsValue!.primary == nil && self.activeAccountsValue!.currentAuth == nil {
@@ -1238,7 +1272,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             return true
         })
         
-        let _ = managedCleanupAccounts(networkArguments: networkArguments, accountManager: self.accountManager, rootPath: rootPath, auxiliaryMethods: makeTelegramAccountAuxiliaryMethods(uploadInBackground: appDelegate?.uploadInBackround), encryptionParameters: encryptionParameters).start()
+        let _ = managedCleanupAccounts(networkArguments: networkArguments, accountManager: self.accountManager, rootPath: rootPath, auxiliaryMethods: makeTelegramAccountAuxiliaryMethods(uploadInBackground: appDelegate?.uploadInBackround), encryptionParameters: encryptionParameters, runsSimBindDiagnostics: applicationBindings.isMainApp).start()
         
         self.updateNotificationTokensRegistration()
         
@@ -1379,6 +1413,25 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         
         self.currentCall = call
         
+        // The window stays through a 1:1 call's upgrade to a conference; any other change of call ends it.
+        if let callPictureInPictureCoordinator = self.callPictureInPictureCoordinator {
+            let pictureInPictureCall: CallPictureInPictureCoordinator.Call?
+            switch call {
+            case let .call(call):
+                pictureInPictureCall = .privateCall(call)
+            case let .group(groupCall):
+                pictureInPictureCall = .videoChat(groupCall)
+            case .none:
+                pictureInPictureCall = nil
+            }
+            if let pictureInPictureCall, callPictureInPictureCoordinator.isContinuation(to: pictureInPictureCall) {
+                callPictureInPictureCoordinator.updateCall(pictureInPictureCall)
+            } else {
+                self.callPictureInPictureCoordinator = nil
+                callPictureInPictureCoordinator.invalidate()
+            }
+        }
+        
         if case let .call(call) = call {
             self.updateCallUnlockVideoNotification(call: call)
         } else {
@@ -1433,7 +1486,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             let callController = CallController(sharedContext: self, account: call.context.account, call: call, easyDebugAccess: !GlobalExperimentalSettings.isAppStoreBuild)
             self.callController = callController
             let thisCallIsOnScreenPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
-            callController.restoreUIForPictureInPicture = { [weak self, weak callController] completion in
+            let callPictureInPictureCoordinator = CallPictureInPictureCoordinator(sharedContext: self, call: .privateCall(call))
+            self.callPictureInPictureCoordinator = callPictureInPictureCoordinator
+            callController.pictureInPictureCoordinator = callPictureInPictureCoordinator
+            callPictureInPictureCoordinator.restoreScreen = { [weak self, weak callController] completion in
                 guard let self, let callController else {
                     completion(false)
                     return
@@ -1554,6 +1610,12 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         }
         
         if case let .group(groupCall) = call, !groupCallIsStream {
+            // A group call joined as one gets its window here; a 1:1 call that became this one keeps its own (above).
+            if self.callPictureInPictureCoordinator == nil {
+                self.callPictureInPictureCoordinator = CallPictureInPictureCoordinator(sharedContext: self, call: .videoChat(groupCall))
+            }
+            let groupCallPictureInPictureCoordinator = self.callPictureInPictureCoordinator
+            
             let _ = (makeVoiceChatControllerInitialData(sharedContext: self, accountContext: groupCall.accountContext, call: groupCall)
             |> deliverOnMainQueue).start(next: { [weak self, weak transitioningToConferenceCallController] initialData in
                 guard let self else {
@@ -1565,7 +1627,18 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 
                 let thisCallIsOnScreenPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
                 
-                let groupCallController = makeVoiceChatController(sharedContext: self, accountContext: groupCall.accountContext, call: groupCall, initialData: initialData, sourceCallController: transitioningToConferenceCallController)
+                // A 1:1 call whose screen is not up (closed in the app) became a conference while its window is open:
+                // the group screen is not pushed over the window, whose return button opens it.
+                var isTransitioningScreenInStack = false
+                if let transitioningToConferenceCallController {
+                    isTransitioningScreenInStack = navigationController.viewControllers.contains(where: { $0 === transitioningToConferenceCallController })
+                }
+                let holdsGroupScreenBack = !isTransitioningScreenInStack && groupCallPictureInPictureCoordinator?.allowsGroupScreenPushOnUpgrade == false
+                if holdsGroupScreenBack {
+                    Logger.shared.log("CallPiP", "the call became a conference while the window is open: the group screen is not pushed")
+                }
+                
+                let groupCallController = makeVoiceChatController(sharedContext: self, accountContext: groupCall.accountContext, call: groupCall, initialData: initialData, sourceCallController: holdsGroupScreenBack ? nil : transitioningToConferenceCallController)
                 groupCallController.onViewDidAppear = {
                     thisCallIsOnScreenPromise.set(true)
                 }
@@ -1576,18 +1649,39 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 groupCallController.parentNavigationController = navigationController
                 self.groupCallController = groupCallController
                 
-                self.mainWindow?.hostView.containerView.endEditing(true)
+                if let groupCallPictureInPictureCoordinator, self.callPictureInPictureCoordinator === groupCallPictureInPictureCoordinator {
+                    groupCallController.pictureInPictureCoordinator = groupCallPictureInPictureCoordinator
+                    groupCallPictureInPictureCoordinator.restoreScreen = { [weak self, weak groupCallController] completion in
+                        guard let self, let groupCallController else {
+                            completion(false)
+                            return
+                        }
+                        if groupCallController.view.superview == nil {
+                            (self.mainWindow?.viewController as? NavigationController)?.pushViewController(groupCallController)
+                        }
+                        completion(true)
+                    }
+                }
                 
-                thisCallIsOnScreenPromise.set(true)
+                if !holdsGroupScreenBack {
+                    self.mainWindow?.hostView.containerView.endEditing(true)
+                }
+                
+                // Held back, the group screen is not on screen, so the status bar shows the call.
+                thisCallIsOnScreenPromise.set(!holdsGroupScreenBack)
                 self.hasGroupCallOnScreenPromise.set(thisCallIsOnScreenPromise.get())
                 beginDisplayingCallStatusBar.set(.single(Void()))
                 
                 if let transitioningToConferenceCallController {
                     transitioningToConferenceCallController.onViewDidAppear = nil
                     transitioningToConferenceCallController.onViewDidDisappear = nil
+                    // The window belongs to the group screen now: the 1:1 screen leaving must not report to it.
+                    transitioningToConferenceCallController.pictureInPictureCoordinator = nil
                 }
                 
-                if let transitioningToConferenceCallController {
+                if holdsGroupScreenBack {
+                    // Pushed by the window's return button (`restoreScreen`).
+                } else if let transitioningToConferenceCallController {
                     var viewControllers = navigationController.viewControllers
                     if let index = viewControllers.firstIndex(where: { $0 === transitioningToConferenceCallController }) {
                         viewControllers.insert(groupCallController, at: index)
@@ -1910,7 +2004,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             self.mainWindow?.hostView.containerView.endEditing(true)
             let callController = CallController(sharedContext: self, account: call.context.account, call: call, easyDebugAccess: !GlobalExperimentalSettings.isAppStoreBuild)
             self.callController = callController
-            callController.restoreUIForPictureInPicture = { [weak self, weak callController] completion in
+            let callPictureInPictureCoordinator = CallPictureInPictureCoordinator(sharedContext: self, call: .privateCall(call))
+            self.callPictureInPictureCoordinator = callPictureInPictureCoordinator
+            callController.pictureInPictureCoordinator = callPictureInPictureCoordinator
+            callPictureInPictureCoordinator.restoreScreen = { [weak self, weak callController] completion in
                 guard let self, let callController else {
                     completion(false)
                     return
@@ -2184,7 +2281,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 }
             }
         } else if let groupCallController = self.groupCallController {
-            if groupCallController.isNodeLoaded && groupCallController.view.superview == nil {
+            // Not loaded: held back when the call became a conference under an open window, never pushed yet.
+            if !groupCallController.isNodeLoaded || groupCallController.view.superview == nil {
                 mainWindow.hostView.containerView.endEditing(true)
                 (mainWindow.viewController as? NavigationController)?.pushViewController(groupCallController)
             }
@@ -2313,7 +2411,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         self.profileOpenTask = Task { @MainActor [weak source] in
             let controller: ViewController?
             if case .v2IfBotWidgetPage = route, !(await botProfileIsWidgetPage(context: context, botId: peer.id)) {
-                // A bot without a widget page, with Profile v2 off: today's screen, once its cached full user is read.
+                // A bot without a widget page, with today's screen chosen: today's screen, once its cached full user is read.
                 guard self.profileOpenGate.isCurrent(token) else {
                     return
                 }
@@ -2337,7 +2435,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         }
     }
 
-    /// Today's screen (`PeerInfoScreenImpl`) while Profile v2 is off (`profileScreenRoute`), built at once as before v2.
+    /// Today's screen (`PeerInfoScreenImpl`) when the route chooses it (`profileScreenRoute`), built at once as before v2.
     private func immediatePeerInfoController(context: AccountContext, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)?, peer: EnginePeer, mode: PeerInfoControllerMode, avatarInitiallyExpanded: Bool, isOpenedFromChat: Bool, requestsContext: PeerInvitationImportersContext?) -> ViewController? {
         let controller = peerInfoControllerImpl(context: context, updatedPresentationData: updatedPresentationData, peer: peer, mode: mode, avatarInitiallyExpanded: avatarInitiallyExpanded, isOpenedFromChat: isOpenedFromChat, requestsContext: requestsContext)
         controller?.navigationPresentation = .modalInLargeLayout
@@ -2933,7 +3031,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             callPeer: { _, _ in },
             openConferenceCall: { _ in                
             },
-            longTap: { _, _ in
+            longTap: { action, params in
+                if let feedActions {
+                    openChatMessageFeedLongTap(context: context, actions: feedActions, action: action, params: params)
+                }
             },
             todoItemLongTap: { _, _ in
             },
@@ -3194,6 +3295,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 isPremium: false,
                 accountPeer: accountPeer,
                 forceInlineReactions: true,
+                // A feed post whose translation is on its way: its text shimmers until the translation is stored, as a
+                // translated chat's messages do.
+                translateToLanguage: feedActions?.translateToLanguage,
                 isStandalone: isStandalone,
                 showTextAsPlaceholder: rank != nil,
                 hidesBubbleBackground: feedActions != nil,
@@ -3201,7 +3305,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 hidesShareButton: feedActions != nil,
                 // 17 pt on 22 pt lines: the line (20.29 at 17 pt) and 8.45 % of it.
                 textLineSpacing: feedActions != nil ? 0.0845 : nil,
-                hostHandlesGestures: feedActions != nil
+                hostHandlesGestures: feedActions != nil,
+                grayscaleTranslatingShimmer: feedActions != nil
             ),
             controllerInteraction: controllerInteraction,
             content: content,
@@ -3406,6 +3511,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         return recentSessionsController(context: context, activeSessionsContext: activeSessionsContext, webSessionsContext: context.engine.privacy.webSessions(), websitesOnly: false)
     }
     
+    public func makeSimVerificationScreen(context: AccountContext, startsMainAction: Bool) -> ViewController {
+        return SimVerificationScreen(context: context, startsMainAction: startsMainAction)
+    }
+    
     public func makeChatQrCodeScreen(context: AccountContext, peer: EnginePeer, threadId: Int64?, temporary: Bool) -> ViewController {
         return QrStudioScreen(context: context, peer: peer, threadId: threadId, temporary: temporary)
     }
@@ -3439,7 +3548,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         return makeAttachmentFileControllerImpl(context: context, updatedPresentationData: updatedPresentationData, mode: audio ? .audio(.chat) : .recent, bannedSendMedia: bannedSendMedia, presentGallery: presentGallery, presentFiles: presentFiles, presentDocumentScanner: presentDocumentScanner, send: send)
     }
     
-    public func makeGalleryCaptionPanelView(context: AccountContext, chatLocation: ChatLocation, isScheduledMessages: Bool, isFile: Bool, hasTimer: Bool, customEmojiAvailable: Bool, pushViewController: @escaping (ViewController) -> Void, present: @escaping (ViewController) -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void, getNavigationController: @escaping () -> NavigationController?) -> NSObject? {
+    public func makeGalleryCaptionPanelView(context: AccountContext, chatLocation: ChatLocation, isScheduledMessages: Bool, isFile: Bool, hasTimer: Bool, customEmojiAvailable: Bool, present: @escaping (ViewController) -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void, getNavigationController: @escaping () -> NavigationController?) -> NSObject? {
         let inputPanelNode = LegacyMessageInputPanelNode(
             context: context,
             chatLocation: chatLocation,
@@ -3447,7 +3556,6 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             isFile: isFile,
             hasTimer: hasTimer,
             customEmojiAvailable: customEmojiAvailable,
-            pushViewController: pushViewController,
             present: present,
             presentInGlobalOverlay: presentInGlobalOverlay,
             getNavigationController: getNavigationController
@@ -3532,6 +3640,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func makeCollectibleItemInfoScreen(context: AccountContext, initialData: CollectibleItemInfoScreenInitialData) -> ViewController {
+        // A username opens as its wallet sheet shows it, without the wallet's actions.
+        if case let .username(username) = (initialData as! CollectibleItemInfoScreen.InitialData).collectibleItemInfo.subject {
+            WalletUsernameBackdrops.shared.set(context: context, info: initialData.collectibleItemInfo, username: username)
+            return WalletCollectibleScreen(context: context, username: username)
+        }
         return CollectibleItemInfoScreen(context: context, initialData: initialData as! CollectibleItemInfoScreen.InitialData)
     }
     
@@ -3657,6 +3770,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             mappedSource = .aiTools
         case .richText:
             mappedSource = .richText
+        case .videoMessages:
+            mappedSource = .videoMessages
         case let .auth(price, days):
             mappedSource = .auth(price, days)
         case let .premiumGift(file):
@@ -3888,6 +4003,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         } else if case let .settings(birthdays) = source {
             mode = .starsGifting(birthdays: birthdays, hasActions: true, showSelf: true, selfSubtitle: presentationData.strings.Premium_Gift_ContactSelection_BuySelf)
             currentBirthdays = birthdays
+        } else if case .collectibles = source {
+            mode = .starsGifting(birthdays: nil, hasActions: true, showSelf: true, selfSubtitle: presentationData.strings.Premium_Gift_ContactSelection_BuySelf)
         } else {
             mode = .starsGifting(birthdays: nil, hasActions: true, showSelf: false, selfSubtitle: nil)
         }
@@ -3968,6 +4085,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             title = presentationData.strings.Gift_Transfer_Title
         } else if case .starGiftDeposit = source {
             title = presentationData.strings.Gift_Transfer_Title
+        } else if case .collectibles = source {
+            title = presentationData.strings.Gift_Options_Gift_Title
         } else {
             title = presentationData.strings.Gift_PremiumOrStars_Title
         }
@@ -4009,7 +4128,13 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                             return
                         }
                         let premiumOptions = options.filter { $0.users == 1 }.map { CachedPremiumGiftOption(months: $0.months, currency: $0.currency, amount: $0.amount, botUrl: "", storeProductId: $0.storeProductId) }
-                        let giftController = GiftOptionsScreen(context: context, starsContext: starsContext, peerId: peer.id, premiumOptions: premiumOptions, hasBirthday: currentBirthdays?[peer.id] != nil)
+                        let collectiblesOnly: Bool
+                        if case .collectibles = source {
+                            collectiblesOnly = true
+                        } else {
+                            collectiblesOnly = false
+                        }
+                        let giftController = GiftOptionsScreen(context: context, starsContext: starsContext, peerId: peer.id, premiumOptions: premiumOptions, hasBirthday: currentBirthdays?[peer.id] != nil, collectiblesOnly: collectiblesOnly)
                         giftController.navigationPresentation = .modal
                         controller?.push(giftController)
                     })
@@ -4343,11 +4468,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         return controller
     }
     
-    public func makeGiftCollectiblesController(context: AccountContext, peerId: EnginePeer.Id) -> ViewController {
+    public func makeGiftCollectiblesController(context: AccountContext, peerId: EnginePeer.Id, collectiblesOnly: Bool) -> ViewController {
         guard let starsContext = context.starsContext else {
             fatalError()
         }
-        let controller = GiftOptionsScreen(context: context, starsContext: starsContext, peerId: peerId, premiumOptions: [], hasBirthday: false, opensCollectibles: true)
+        let controller = GiftOptionsScreen(context: context, starsContext: starsContext, peerId: peerId, premiumOptions: [], hasBirthday: false, opensCollectibles: true, collectiblesOnly: collectiblesOnly)
         controller.navigationPresentation = .modal
         return controller
     }
@@ -4355,6 +4480,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     public func makeGiftStoreController(context: AccountContext, peerId: EnginePeer.Id, gift: StarGift.Gift) -> ViewController {
         let controller = GiftStoreScreen(context: context, peerId: peerId, gift: gift)
         return controller
+    }
+    
+    public func makeGiftMarketController(context: AccountContext, linkParameters: [String: String]?) -> ViewController {
+        return GiftStoreScreen(context: context, mode: .market, marketLinkParameters: linkParameters)
     }
     
     public func makePremiumPrivacyControllerController(context: AccountContext, subject: PremiumPrivacySubject, peerId: EnginePeer.Id) -> ViewController {
@@ -4948,7 +5077,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         return StarsIntroScreen(context: context)
     }
 
-    public func makeWalletScreen(context: AccountContext, opensCollectibles: Bool) -> ViewController {
+    public func makeWalletScreen(context: AccountContext, subject: WalletScreenSubject) -> ViewController {
         guard let walletContext = context.walletContext else {
             fatalError()
         }
@@ -4956,7 +5085,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         return WalletScreen(
             context: context,
             walletContext: walletContext,
-            opensCollectibles: opensCollectibles
+            subject: subject
         )
     }
 
@@ -5079,7 +5208,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         )
     }
 
-    public func makeWalletCollectibleScreen(context: AccountContext, walletContext: WalletContext, collectible: WalletContext.Collectible, stickerHost: WalletCollectibleStickerHost?, collectibleSent: @escaping (String) -> Void, giftUpdated: @escaping (StarGift.UniqueGift) -> Void) -> ViewController {
+    public func makeWalletCollectibleScreen(context: AccountContext, walletContext: WalletContext, collectible: WalletContext.Collectible, stickerHost: WalletCollectibleStickerHost?, collectibleSent: @escaping (String) -> Void, giftUpdated: @escaping (StarGift.UniqueGift) -> Void, openTransfer: Bool) -> ViewController {
         return WalletCollectibleScreen(
             context: context,
             walletContext: walletContext,
@@ -5087,6 +5216,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             stickerHost: stickerHost,
             collectibleSent: collectibleSent,
             giftUpdated: giftUpdated,
+            openTransferOnAppear: openTransfer,
             moveToGifts: { collectible, controller, completion in
                 guard let slug = collectible.giftSlug else {
                     return
@@ -5619,21 +5749,21 @@ private enum ProfileScreenRoute {
     /// Today's screen (`PeerInfoScreenImpl`).
     case today
     case v2
-    /// Profile v2 is off, but this is a bot: v2 if its profile is its widget page (`botProfileIsWidgetPage`), which
+    /// This device keeps today's screen, but this is a bot: v2 if its profile is its widget page (`botProfileIsWidgetPage`), which
     /// lives there; today's screen otherwise.
     case v2IfBotWidgetPage
 }
 
-/// Profile v2 is off unless Debug Settings ▸ "Profile v2" turns it on, or a bot's profile is its widget page; the
-/// server's killswitch still switches it off.
+/// Profile v2 by default (since 2026-12-09); today's screen with Debug Settings ▸ "Profile: legacy screen", except a
+/// bot whose profile is its widget page; today's screen for every profile under the server's killswitch.
 private func profileScreenRoute(context: AccountContext, peer: EnginePeer) -> ProfileScreenRoute {
     let appConfigurationValue: (String) -> Any? = { key in
         return context.getAppConfigValue(key)
     }
-    if ProfileV2Killswitch.opensProfileV2(debugFlag: context.sharedContext.immediateExperimentalUISettings.profileV2, botHasProfileWidget: false, appConfigurationValue: appConfigurationValue) {
+    if ProfileV2Killswitch.opensProfileV2(debugOptOut: true /* GHOST: was …ExperimentalUISettings.profileLegacy. Ghostgram's profile features are hooked into the legacy profile, as with the chat list in latchChatListV2 */, botHasProfileWidget: false, appConfigurationValue: appConfigurationValue) {
         return .v2
     }
-    if case let .user(user) = peer, user.botInfo != nil, ProfileV2Killswitch.opensProfileV2(debugFlag: false, botHasProfileWidget: true, appConfigurationValue: appConfigurationValue) {
+    if case let .user(user) = peer, user.botInfo != nil, ProfileV2Killswitch.opensProfileV2(debugOptOut: true, botHasProfileWidget: true, appConfigurationValue: appConfigurationValue) {
         return .v2IfBotWidgetPage
     }
     return .today
@@ -5641,7 +5771,7 @@ private func profileScreenRoute(context: AccountContext, peer: EnginePeer) -> Pr
 
 /// Whether a bot's profile opens as its widget page (`ProfileScreen.updateWidgetPage`'s test): the debug page armed for
 /// this open, or a widget in its cached full user while widgets render and the widget API is not parked
-/// (`botProfileWidgetApiIsAvailable`). A bot not cached yet has none: its first open with Profile v2 off is today's
+/// (`botProfileWidgetApiIsAvailable`). A bot not cached yet has none: its first open on a device that keeps today's screen is today's
 /// screen.
 @MainActor
 private func botProfileIsWidgetPage(context: AccountContext, botId: EnginePeer.Id) async -> Bool {

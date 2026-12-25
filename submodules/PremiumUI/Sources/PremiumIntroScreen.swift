@@ -335,6 +335,12 @@ public enum PremiumSource: Equatable {
             } else {
                 return false
             }
+        case .videoMessages:
+            if case .videoMessages = rhs {
+                return true
+            } else {
+                return false
+            }
         case let .auth(lhsPrice, lhsDays):
             if case let .auth(rhsPrice, rhsDays) = rhs, lhsPrice == rhsPrice, lhsDays == rhsDays {
                 return true
@@ -398,6 +404,7 @@ public enum PremiumSource: Equatable {
     case copyProtection
     case aiTools
     case richText
+    case videoMessages
     case auth(String, Int32)
     case premiumGift(TelegramMediaFile)
     
@@ -501,6 +508,8 @@ public enum PremiumSource: Equatable {
             return "ai_compose"
         case .richText:
             return "rich_formatting"
+        case .videoMessages:
+            return "video_messages"
         case .auth:
             return "auth"
         case .premiumGift:

@@ -21,6 +21,7 @@ swift_library(
         "//submodules/TelegramPresentationData:TelegramPresentationData",
         "//submodules/AccountContext:AccountContext",
         "//submodules/ItemListUI:ItemListUI",
+        "//submodules/TelegramUI/Components/Form/FormScreen:FormScreen",
         "//submodules/AlertUI:AlertUI",
         "//submodules/PresentationDataUtils:PresentationDataUtils",
         "//submodules/ItemListAvatarAndNameInfoItem:ItemListAvatarAndNameInfoItem",

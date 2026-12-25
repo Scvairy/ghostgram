@@ -112,6 +112,7 @@ swift_library(
         "//submodules/TelegramUI/Components/Chat/ChatTextInputActionButtonsNode",
         "//submodules/LegacyComponents",
         "//submodules/TelegramUI/Components/Chat/ChatInputDictation",
+        "//submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton",
     ],
 )
 

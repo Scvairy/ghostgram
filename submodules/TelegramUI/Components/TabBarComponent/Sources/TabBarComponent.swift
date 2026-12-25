@@ -948,6 +948,8 @@ public final class TabBarComponent: Component {
                         tintSelectedItem: true,
                         isSystemLayout: isSystemLayout,
                         isUnconstrained: true,
+                        axis: component.axis,
+                        isCompactBar: component.isCompact,
                         ggStyle: component.ggStyle // GHOST: tab bar style (own labels set the width)
                     )),
                     environment: {},
@@ -1013,6 +1015,8 @@ public final class TabBarComponent: Component {
                         tintSelectedItem: component.tintSelectedItem,
                         isSystemLayout: isSystemLayout,
                         isUnconstrained: false,
+                        axis: component.axis,
+                        isCompactBar: component.isCompact,
                         ggStyle: component.ggStyle // GHOST: tab bar style
                     )),
                     environment: {},
@@ -1029,6 +1033,8 @@ public final class TabBarComponent: Component {
                         tintSelectedItem: component.tintSelectedItem,
                         isSystemLayout: isSystemLayout,
                         isUnconstrained: false,
+                        axis: component.axis,
+                        isCompactBar: component.isCompact,
                         ggStyle: component.ggStyle // GHOST: tab bar style
                     )),
                     environment: {},
@@ -1203,9 +1209,14 @@ private final class ItemComponent: Component {
     let isSystemLayout: Bool
     /// Measures the title alone: its width at the unselected font is the item's size.
     let isUnconstrained: Bool
+    /// The bar's axis.
+    let axis: TabBarAxis
+    /// iPad's compact bar (icons only, 56pt items; also iPhone Duo's unfolded landscape): horizontal, it keeps a long
+    /// badge within the item's frame (#373).
+    let isCompactBar: Bool
     let ggStyle: GGTabBarStyle // GHOST: tab bar style (labels, hidden titles)
     
-    init(item: TabBarComponent.Item, theme: PresentationTheme, isSearchActive: Bool, showsTitle: Bool, isSelected: Bool, tintSelectedItem: Bool, isSystemLayout: Bool, isUnconstrained: Bool, ggStyle: GGTabBarStyle = .upstream) {
+    init(item: TabBarComponent.Item, theme: PresentationTheme, isSearchActive: Bool, showsTitle: Bool, isSelected: Bool, tintSelectedItem: Bool, isSystemLayout: Bool, isUnconstrained: Bool, axis: TabBarAxis, isCompactBar: Bool, ggStyle: GGTabBarStyle = .upstream) {
         self.ggStyle = ggStyle // GHOST: see the property
         self.item = item
         self.theme = theme
@@ -1215,6 +1226,8 @@ private final class ItemComponent: Component {
         self.tintSelectedItem = tintSelectedItem
         self.isSystemLayout = isSystemLayout
         self.isUnconstrained = isUnconstrained
+        self.axis = axis
+        self.isCompactBar = isCompactBar
     }
     
     static func ==(lhs: ItemComponent, rhs: ItemComponent) -> Bool {
@@ -1240,6 +1253,12 @@ private final class ItemComponent: Component {
             return false
         }
         if lhs.isUnconstrained != rhs.isUnconstrained {
+            return false
+        }
+        if lhs.axis != rhs.axis {
+            return false
+        }
+        if lhs.isCompactBar != rhs.isCompactBar {
             return false
         }
         if lhs.ggStyle != rhs.ggStyle { // GHOST: see the property
@@ -1592,8 +1611,10 @@ private final class ItemComponent: Component {
                     self.contextContainerView.contentView.addSubview(badge)
                 }
                 let badgeSize = badge.update(text: badgeText, isDark: component.theme.overallDarkAppearance)
-                // `_UIBarBadgeView` hangs 5pt into the icon's right edge, 2pt below the item's top.
-                let badgeFrame = CGRect(origin: CGPoint(x: iconMaxX - 5.0, y: 2.0 + badgeOffsetY + ggTabBarBadgeShift(component, availableHeight: availableSize.height)), size: badgeSize) // GHOST: the badge follows its icon (hidden labels / height)
+                // `_UIBarBadgeView` hangs 5pt into the icon's right edge, 2pt below the item's top; on iPad's compact bar
+                // a long count moves left to end at the item's edge, where its selection pill ends (iPhone's bars, the
+                // system layout and the wide landscape one, keep UIKit's placement).
+                let badgeFrame = CGRect(origin: CGPoint(x: tabBarBadgeOriginX(iconMaxX: iconMaxX, badgeWidth: badgeSize.width, itemWidth: availableSize.width, axis: component.axis, isCompactBar: component.isCompactBar), y: 2.0 + badgeOffsetY + ggTabBarBadgeShift(component, availableHeight: availableSize.height)), size: badgeSize) // GHOST: the badge follows its icon (hidden labels / height)
                 badgeTransition.setFrame(view: badge, frame: badgeFrame)
                 alphaTransition.setAlpha(view: badge, alpha: component.isSearchActive ? 0.0 : 1.0)
             } else if let badge = self.badge {

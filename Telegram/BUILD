@@ -403,6 +403,7 @@ swift_library(
         "//submodules/PasswordSetupUI:PasswordSetupUIResources",
         "//submodules/PasswordSetupUI:PasswordSetupUIAssets",
         "//submodules/PremiumUI:PremiumUIResources",
+        "//submodules/TelegramUI/Components/DualVideoMessage/DualVideoMessageCamera:DualVideoMessageCameraResources",
         "//submodules/DrawingUI:DrawingUIResources",
         "//submodules/TelegramUI:TelegramUIResources",
         "//submodules/TelegramUI:TelegramUIAssets",
@@ -528,6 +529,8 @@ official_unrestricted_voip_fragment = """
 unrestricted_voip_fragment = official_unrestricted_voip_fragment if telegram_bundle_id in official_bundle_ids else ""
 
 official_carplay_fragment = """
+<key>com.apple.developer.carplay-communication</key>
+<true/>
 <key>com.apple.developer.carplay-messaging</key>
 <true/>
 """
@@ -763,50 +766,6 @@ ios_framework(
 )
 
 plist_fragment(
-    name = "PostboxInfoPlist",
-    extension = "plist",
-    template =
-    """
-    <key>CFBundleIdentifier</key>
-    <string>{telegram_bundle_id}.Postbox</string>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
-    <key>CFBundleName</key>
-    <string>Postbox</string>
-    <key>CFBundlePackageType</key>
-    <string>FMWK</string>
-    """.format(
-        telegram_bundle_id = telegram_bundle_id,
-    )
-)
-
-ios_framework(
-    name = "PostboxFramework",
-    bundle_id = "{telegram_bundle_id}.Postbox".format(
-        telegram_bundle_id = telegram_bundle_id,
-    ),
-    families = [
-        "iphone",
-        "ipad",
-    ],
-    infoplists = [
-        ":PostboxInfoPlist",
-        ":BuildNumberInfoPlist",
-        ":VersionInfoPlist",
-        ":RequiredDeviceCapabilitiesPlist",
-    ],
-    frameworks = [
-        ":SwiftSignalKitFramework",
-    ],
-    minimum_os_version = minimum_os_version,
-    extension_safe = True,
-    ipa_post_processor = strip_framework,
-    deps = [
-        "//submodules/Postbox:Postbox",
-    ],
-)
-
-plist_fragment(
     name = "TelegramApiInfoPlist",
     extension = "plist",
     template =
@@ -844,6 +803,8 @@ plist_fragment(
 
 # TelegramCoreFramework exports only what its clients use: TelegramUI (linked into
 # TelegramUIFramework), the app binary and every extension. See framework_exported_symbols.bzl.
+# Postbox (with the Lean sync core it links) is linked into this framework, not a framework of its own: its archives
+# are this framework's, so its client-used symbols are listed and the rest, the Lean code included, is dead-stripped.
 framework_exported_symbols(
     name = "TelegramCoreFrameworkExportedSymbols",
     framework_deps = [
@@ -852,7 +813,6 @@ framework_exported_symbols(
     provided_by_frameworks = [
         "//submodules/MtProtoKit:MtProtoKit",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
-        "//submodules/Postbox:Postbox",
     ],
     clients = [
         "//submodules/TelegramUI:TelegramUI",
@@ -885,7 +845,6 @@ ios_framework(
     frameworks = [
         ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
-        ":PostboxFramework",
     ],
     minimum_os_version = minimum_os_version,
     extension_safe = True,
@@ -1113,7 +1072,6 @@ ios_framework(
     frameworks = [
         ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
-        ":PostboxFramework",
         ":TelegramCoreFramework",
         ":WidgetRuntimeFramework",
     ],
@@ -1195,6 +1153,7 @@ swift_library(
     deps = [
         "//submodules/TelegramUI",
         "//submodules/PasscodeCore",
+        "//submodules/DatabaseKey:DatabaseKey",
         "//submodules/TelegramUI/Components/ShareExtensionContext"
     ],
 )
@@ -1295,6 +1254,7 @@ swift_library(
     deps = [
         "//submodules/TelegramUI:TelegramUI",
         "//submodules/PasscodeCore",
+        "//submodules/DatabaseKey:DatabaseKey",
         ":NotificationContentExtensionLink",
     ],
 )
@@ -1394,6 +1354,7 @@ swift_library(
     ],
     deps = [
         "//submodules/BuildConfig:BuildConfig",
+        "//submodules/DatabaseKey:DatabaseKey",
         "//submodules/WidgetItems:WidgetItems_iOS14",
         "//submodules/WidgetItemsUtils:WidgetItemsUtils",
         "//submodules/AppLockState:AppLockState",
@@ -1491,7 +1452,6 @@ ios_extension(
     ],
     frameworks = [
         ":SwiftSignalKitFramework",
-        ":PostboxFramework",
         ":TelegramCoreFramework",
     ],
     visibility = [
@@ -1576,6 +1536,7 @@ swift_library(
         "//submodules/Postbox:Postbox",
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/BuildConfig:BuildConfig",
+        "//submodules/DatabaseKey:DatabaseKey",
         "//submodules/OpenSSLEncryptionProvider:OpenSSLEncryptionProvider",
         "//submodules/AppLockState:AppLockState",
         "//submodules/PasscodeCore",
@@ -1667,7 +1628,6 @@ ios_extension(
     deps = [":IntentsExtensionLib"],
     frameworks = [
         ":SwiftSignalKitFramework",
-        ":PostboxFramework",
         ":TelegramCoreFramework",
     ],
 )
@@ -1825,7 +1785,6 @@ ios_extension(
     frameworks = [
         ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
-        ":PostboxFramework",
         ":TelegramCoreFramework",
         ":TelegramUIFramework",
     ],
@@ -1869,7 +1828,6 @@ plist_fragment(
         <string>yandexnavi</string>
         <string>yandextaxi</string>
         <string>yangoride</string>
-        <string>comgooglemaps</string>
         <string>youtube</string>
         <string>twitter</string>
         <string>snssdk1233</string>
@@ -1880,8 +1838,6 @@ plist_fragment(
         <string>touch-http</string>
         <string>yandexbrowser-open-url</string>
         <string>vimeo</string>
-        <string>vine</string>
-        <string>coub</string>
         <string>uber</string>
         <string>citymapper</string>
         <string>lyft</string>
@@ -1955,6 +1911,15 @@ plist_fragment(
                     <string>Default Configuration</string>
                     <key>UISceneDelegateClassName</key>
                     <string>SceneDelegate</string>
+                </dict>
+            </array>
+            <key>CPTemplateApplicationSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>CarPlay Configuration</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>CarPlaySceneDelegate</string>
                 </dict>
             </array>
         </dict>
@@ -2155,7 +2120,6 @@ ios_application(
     frameworks = [
         ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
-        ":PostboxFramework",
         ":TelegramCoreFramework",
         ":WidgetRuntimeFramework",
         ":TelegramUIFramework",

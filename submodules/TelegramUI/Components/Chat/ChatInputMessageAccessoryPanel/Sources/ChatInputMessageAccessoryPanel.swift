@@ -16,6 +16,7 @@ import TextFormat
 import CompositeTextNode
 import ChatInterfaceState
 import TelegramNotices
+import DualRoundVideoMessageData
 import GGFeaturesShared // GHOST: Ghostgram message settings (W2-3)
 
 private func generateCloseIcon() -> UIImage {
@@ -556,26 +557,10 @@ public final class ChatInputMessageAccessoryPanel: Component {
                 )
                 text = attributedText.string
                 
-                if !message._asMessage().containsSecretMedia {
-                    for media in message.media {
-                        if let image = media as? TelegramMediaImage {
-                            thumbnailMediaReference = .message(message: MessageReference(message._asMessage()), media: image)
-                            if let representation = largestRepresentationForPhoto(image) {
-                                thumbnailDimensions = representation.dimensions.cgSize
-                            }
-                            break
-                        } else if let file = media as? TelegramMediaFile {
-                            thumbnailMediaReference = .message(message: MessageReference(message._asMessage()), media: file)
-                            isRoundThumbnail = file.isInstantVideo
-                            if let representation = largestImageRepresentation(file.previewRepresentations), !file.isSticker && !file.isAnimatedSticker {
-                                thumbnailDimensions = representation.dimensions.cgSize
-                            }
-                            break
-                        }
-                    }
-                }
-                if thumbnailDimensions == nil {
-                    thumbnailMediaReference = nil
+                if !message._asMessage().containsSecretMedia, let thumbnail = chatInputMessageAccessoryThumbnail(media: message.media) {
+                    thumbnailMediaReference = .message(message: MessageReference(message._asMessage()), media: thumbnail.media)
+                    thumbnailDimensions = thumbnail.dimensions
+                    isRoundThumbnail = thumbnail.isRound
                 }
                 thumbnailHasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !GGMessagesPolicy.revealsSpoilers // GHOST: anti-spoiler
                 thumbnailPeerId = message.id.peerId
@@ -990,7 +975,9 @@ public final class ChatInputMessageAccessoryPanel: Component {
                     if let imageReference = thumbnailMediaReference.concrete(TelegramMediaImage.self) {
                         updateImageSignal = chatMessagePhotoThumbnail(account: component.context.account, userLocation: .peer(thumbnailPeerId), photoReference: imageReference, blurred: thumbnailHasSpoiler)
                     } else if let fileReference = thumbnailMediaReference.concrete(TelegramMediaFile.self) {
-                        if fileReference.media.isVideo {
+                        if let layout = dualRoundVideoMessageLayout(of: fileReference.media, in: self.messages.first) {
+                            updateImageSignal = dualRoundVideoThumbnail(engine: component.context.engine, fileReference: fileReference, userLocation: .peer(thumbnailPeerId), layout: layout, blurred: thumbnailHasSpoiler)
+                        } else if fileReference.media.isVideo {
                             updateImageSignal = chatMessageVideoThumbnail(account: component.context.account, userLocation: .peer(thumbnailPeerId), fileReference: fileReference, blurred: thumbnailHasSpoiler)
                         } else if let iconImageRepresentation = smallestImageRepresentation(fileReference.media.previewRepresentations) {
                             updateImageSignal = chatWebpageSnippetFile(account: component.context.account, userLocation: .peer(thumbnailPeerId), mediaReference: fileReference.abstract, representation: iconImageRepresentation)

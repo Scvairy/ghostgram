@@ -28,6 +28,7 @@ import AdsReportScreen
 import GlassBackgroundComponent
 import ComponentFlow
 import ComponentDisplayAdapters
+import ChatMessageItemCommon
 import GGHooks // GHOST: gallery points
 
 /// Upper bound on the pixel dimensions a full-screen photo is decoded and rasterized at.
@@ -715,8 +716,11 @@ final class ChatImageGalleryItemNode: ZoomableContentGalleryItemNode {
         }
     
         let context = self.context
-        return peer
-        |> map { [weak self] peer -> [ContextMenuItem] in
+        return combineLatest(queue: Queue.mainQueue(),
+            peer,
+            context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.Limits())
+        )
+        |> map { [weak self] peer, limitsConfiguration -> [ContextMenuItem] in
             guard let self else {
                 return []
             }
@@ -802,6 +806,10 @@ final class ChatImageGalleryItemNode: ZoomableContentGalleryItemNode {
                     }
                     f(.default)
                 })))
+            }
+            
+            if let peer, let message = self.message, canEditMessageFromMediaGallery(accountPeerId: context.account.peerId, limitsConfiguration: limitsConfiguration, message: message) {
+                items.append(self.editMessageMenuItem(context: context, strings: self.presentationData.strings, peer: peer, messageId: message.id, threadId: message.threadId))
             }
             
             if self.canDelete() {
