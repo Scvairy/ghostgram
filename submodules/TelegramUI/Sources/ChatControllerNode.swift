@@ -5553,6 +5553,8 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     }
 
     func sendCurrentMessage(silentPosting: Bool? = nil, scheduleTime: Int32? = nil, repeatPeriod: Int32? = nil, postpone: Bool = false, messageEffect: ChatSendMessageEffect? = nil, sendWithoutFormatting: Bool = false, completion: @escaping () -> Void = {}) {
+        // GHOST: a second press while the sent text is still in the field sends nothing (GGSendOnce)
+        if ggIsSentTextStillInField(self) { return }
         // GHOST: features may pre-process the composed text, e.g. translate it (GGChatScreenHooks.willSendText)
         if ggInterceptSendCurrentMessage(self, proceed: { [weak self] in self?.sendCurrentMessage(silentPosting: silentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod, postpone: postpone, messageEffect: messageEffect, sendWithoutFormatting: sendWithoutFormatting, completion: completion) }) { return }
         guard let textInputPanelNode = self.inputPanelNode as? ChatTextInputPanelNode else {
@@ -5962,7 +5964,8 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                         }
                     }
                     
-                    self.setupSendActionOnViewUpdate({ [weak self] in
+                    // GHOST: the field is emptied once, by the history's update or 0.3 s after the send (GGSendOnce)
+                    self.setupSendActionOnViewUpdate(ggClearFieldOnce(self, { [weak self] in
                         guard let self, let textInputPanelNode = self.inputPanelNode as? ChatTextInputPanelNode else {
                             return
                         }
@@ -5992,11 +5995,12 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                         if chatIsAgentChat(appConfiguration: self.context.currentAppConfiguration.with { $0 }, peerId: self.chatPresentationInterfaceState.renderedPeer?.peerId) {
                             self.dismissInput()
                         }
-                    }, usedCorrelationId)
+                    }), usedCorrelationId)
                     completion()
 
                     let textInputPanelNode = self.inputPanelNode as? ChatTextInputPanelNode
                     let isAccepted = self.sendMessages(messages, silentPosting, scheduleTime, repeatPeriod, messages.count > 1, postpone)
+                    ggTextSendAnswered(self, isAccepted: isAccepted) // GHOST: see ggClearFieldOnce above
                     // Dictation tells a send that went (the field empties on the history's next update) from one the chat
                     // refused (the text stays) by this.
                     if isAccepted {

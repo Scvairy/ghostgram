@@ -9261,8 +9261,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             if commit || !isScheduledMessages {
                 self.commitPurposefulAction()
                 
+                let ggMediaSend = ggMediaSendWillEnqueue(self) // GHOST: see ggBeginMediaSend in commitEnqueueMediaMessages
                 let _ = (enqueueMessages(account: self.context.account, peerId: peerId, messages: self.transformEnqueueMessages(messages, postpone: postpone))
                 |> deliverOnMainQueue).startStandalone(next: { [weak self] _ in
+                    ggMediaSend?.didEnqueue() // GHOST: see ggMediaSendWillEnqueue above
                     if let strongSelf = self, strongSelf.presentationInterfaceState.subject != .scheduledMessages {
                         strongSelf.chatDisplayNode.historyNode.scrollToEndOfHistory()
                     }
@@ -9361,6 +9363,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             let _ = (strongSelf.shouldDivertMessagesToScheduled(messages: items.map(\.message))
             |> deliverOnMainQueue).startStandalone(next: { shouldDivert in
                 guard let strongSelf = self else {
+                    return
+                }
+                // GHOST: one press of the picker's Send sends once, and the picker closes without waiting for a history that is still loading (GGSendOnce)
+                guard let completion = ggBeginMediaSend(strongSelf, items: items, completion: completion) else {
                     return
                 }
             
