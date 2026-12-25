@@ -9,9 +9,8 @@
 // trimmed, sent or deleted there. A draft the chat already has that is as long is kept.
 //
 // Round video: GGRoundVideoRecoveryJournal (GGCameraPipeline) notes the clip files of the video being recorded;
-// the recorders write movie fragments meanwhile, so a clip cut off by a crash can be read up to its last
-// fragment. The next launch joins the clips into one file and asks whether to send it as a video message, save it
-// to Photos or discard it.
+// a clip cut off by a crash can't be read (see the journal), the finished ones before it can. The next launch
+// joins the clips into one file and asks whether to send it as a video message, save it to Photos or discard it.
 //
 // A launch whose recovery brought the app down drops what it was recovering.
 

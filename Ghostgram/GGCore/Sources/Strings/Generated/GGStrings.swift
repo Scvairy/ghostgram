@@ -8626,7 +8626,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("interface.menu.recoverRecordings")
             }
 
-            /// A voice or video message that couldn't be sent because the app froze or crashed while recording comes back at the next launch
+            /// A voice or video message that couldn't be sent because the app froze or crashed while recording comes back at the next launch. Of a video message, only the p...
             public static var recoverRecordingsInfo: Swift.String {
                 return GGLocalization.shared.string("interface.menu.recoverRecordingsInfo")
             }

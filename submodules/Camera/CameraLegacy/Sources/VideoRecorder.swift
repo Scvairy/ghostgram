@@ -5,7 +5,6 @@ import Camera
 import CoreImage
 import SwiftSignalKit
 import TelegramCore
-import GGCameraPipeline // GHOST: GGRoundVideoRecoveryJournal
 
 private extension CMSampleBuffer {
     var endTime: CMTime {
@@ -97,10 +96,6 @@ private final class VideoRecorderImpl {
         }
         self.assetWriter = assetWriter
         self.assetWriter.shouldOptimizeForNetworkUse = false
-        // GHOST: movie fragments, so a round video cut off by a crash can be recovered (GGRoundVideoRecoveryJournal)
-        if GGRoundVideoRecoveryJournal.shared.isActive {
-            self.assetWriter.movieFragmentInterval = GGRoundVideoRecoveryJournal.fragmentInterval
-        }
     }
     
     private func hasError() -> Error? {
@@ -401,6 +396,25 @@ private final class VideoRecorderImpl {
             }
             
             self.recordingStopSampleTime = stopTime
+            
+            // GHOST: the file is finished by the first samples after the stop time. After a write error, or when the
+            // capture has stopped, none come: without this deadline the stop had no result and the send waited forever.
+            let deadline = max(0.0, stopTime.seconds - CACurrentMediaTime()) + 1.0
+            self.queue.asyncAfter(deadline: .now() + deadline) {
+                guard !self.stopped else {
+                    return
+                }
+                Logger.shared.log("VideoRecorder", "No samples after the stop, finishing at the deadline (writer status \(self.assetWriter.status.rawValue), error \(String(describing: self.assetWriter.error)))")
+                let _ = self._stopped.modify { _ in return true }
+                guard self.startedSession else {
+                    let completion = self.completion
+                    Queue.mainQueue().async {
+                        completion(false, nil, nil)
+                    }
+                    return
+                }
+                self.finish()
+            }
         }
     }
     

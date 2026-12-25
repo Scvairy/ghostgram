@@ -230,7 +230,7 @@
   "interface.menu.reactionsFooter": "تأتي مجموعتك أولًا في لوحة التفاعلات على الرسالة.",
   "interface.menu.reactionsHeader": "التفاعلات",
   "interface.menu.recoverRecordings": "استعادة التسجيلات غير المرسلة",
-  "interface.menu.recoverRecordingsInfo": "تعود الرسالة الصوتية أو رسالة الفيديو التي تعذّر إرسالها بسبب تجمّد التطبيق أو تعطّله أثناء التسجيل عند التشغيل التالي",
+  "interface.menu.recoverRecordingsInfo": "تعود الرسالة الصوتية أو رسالة الفيديو التي تعذّر إرسالها بسبب تجمّد التطبيق أو تعطّله أثناء التسجيل عند التشغيل التالي. من رسالة الفيديو تعود فقط الأجزاء المكتملة قبل التعطّل (بإيقافها مؤقتًا)",
   "interface.menu.rememberLastFolder": "فتح آخر مجلد",
   "interface.menu.rememberLastFolderInfo": "بعد التشغيل تُفتح القائمة على المجلد الذي كنت فيه",
   "interface.menu.roundInForums": "دائرية في المنتديات",

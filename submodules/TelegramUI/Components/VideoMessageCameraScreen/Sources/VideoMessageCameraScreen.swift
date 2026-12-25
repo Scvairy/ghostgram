@@ -478,6 +478,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                         return
                     }
                     self.recordingStartWatchdog?.recorderRequested(timestamp: CACurrentMediaTime())
+                    var ggStallDetector = GGRoundVideoStallDetector() // GHOST: see below
                     self.resultDisposable.set((camera.startRecording()
                     |> deliverOnMainQueue).startStrict(next: { [weak self] recordingData in
                         let duration = initialDuration + recordingData.duration
@@ -493,11 +494,24 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                             }
                             if duration > 59.5 {
                                 controller.onStop()
+                            } else if ggStallDetector.update(duration: recordingData.duration) {
+                                // GHOST: the camera gives no more frames (it stopped on a flip): the segment ends with
+                                // what it has, instead of looking as if it were still being recorded
+                                Logger.shared.log("VideoMessageCamera", "no new frames, ending the segment at \(recordingData.duration)s")
+                                controller.onStop()
                             }
                         }
                     }, error: { [weak self] error in // GHOST: `error` for the legacy-camera fallback below
                         self?.stopRecordingStartWatchdog()
                         if let self, let controller = self.getController() {
+                            // GHOST: something is recorded (this segment's part, or earlier segments): the segment ends as
+                            // at the length limit and nothing is thrown away. The fallback below starts from zero.
+                            if self.recordingSegmentDuration > 0.0 || !controller.node.results.isEmpty || controller.node.ggSupport.pendingClipCount != 0 {
+                                Logger.shared.log("VideoMessageCamera", "recording failed (\(error)) at \(self.recordingSegmentDuration)s, keeping what is recorded")
+                                controller.lastActionTimestamp = nil
+                                controller.onStop()
+                                return
+                            }
                             controller.isAwaitingFirstRecordedFrame = false
                             // GHOST: the Metal camera could not record: the screen goes on with the legacy camera
                             if controller.node.ggFallBackToLegacyCamera(error: error) {
@@ -539,8 +553,23 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                 controller.updateCameraState({ $0.updatedRecording(.none) }, transition: .spring(duration: 0.4))
                 controller.node.restoreRecordedSegments()
             } else {
+                // GHOST: a failed recording, or one with no result at all, left the send waiting forever
+                let ggSegmentLost: () -> Void = { [weak self] in
+                    guard let self, let controller = self.getController(), controller.cameraState.recording != .none else {
+                        return
+                    }
+                    Logger.shared.log("VideoMessageCamera", "the recorder gave no result, back to the segments recorded before")
+                    controller.updateCameraState({ $0.updatedRecording(.none) }, transition: .spring(duration: 0.4))
+                    controller.node.restoreRecordedSegments()
+                    controller.node.ggSupport.clipWasLost()
+                    controller.node.resultsPipe.putNext(nil)
+                }
                 self.resultDisposable.set((camera.stopRecording()
                 |> deliverOnMainQueue).startStrict(next: { [weak self] result in
+                    if case .failed = result { // GHOST: see ggSegmentLost
+                        ggSegmentLost()
+                        return
+                    }
                     if let self, let controller = self.getController(), case let .finished(mainResult, _, duration, _, _) = result {
                         self.completion.invoke(
                             .video(VideoMessageCameraScreen.CaptureResult.Video(
@@ -552,6 +581,8 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                         )
                         controller.updateCameraState({ $0.updatedRecording(.none) }, transition: .spring(duration: 0.4))
                     }
+                }, completed: { // GHOST: completed without a result (after one, nothing is being recorded)
+                    ggSegmentLost()
                 }))
             }
             
@@ -1328,6 +1359,10 @@ public class VideoMessageCameraScreen: ViewController {
             self.cameraStateDisposable = nil
             self.camera?.stopCapture(invalidate: true)
             self.camera = nil
+            // The live upload follows the failed camera's file, which is deleted. Kept, the new recording was sent
+            // under its id and joined an upload that could never finish: the message stayed «sending» for good.
+            self.liveUploadInterface = nil
+            self.currentLiveUploadData = nil
             self.ggSupport.cameraDidFallBackToLegacy()
 
             let cameraImpl: CameraImpl = LegacyCameraImpl.shared
@@ -1529,7 +1564,7 @@ public class VideoMessageCameraScreen: ViewController {
         }
         
         fileprivate var results: [VideoMessageCameraScreen.CaptureResult] = []
-        fileprivate var resultsPipe = ValuePipe<VideoMessageCameraScreen.CaptureResult>()
+        fileprivate var resultsPipe = ValuePipe<VideoMessageCameraScreen.CaptureResult?>() // GHOST: nil — the segment ended without a result
         
         // GHOST: a clip back from the audio processing (GGRoundCameraSupport.processClip). nil = refused (the voice could not be hidden): nothing is sent, the camera closes with a message. A clip back while the next one is being recorded is only appended: no pause of the running camera, no preview.
         fileprivate func ggAddProcessedClip(_ result: VideoMessageCameraScreen.CaptureResult?, isLate: Bool) {
@@ -2099,11 +2134,14 @@ public class VideoMessageCameraScreen: ViewController {
         if self.waitingForNextResult {
             results = results
             |> mapToSignal { initial in
+                // GHOST: or the segment ends without a result, and the earlier ones are all there is
                 return self.node.resultsPipe.signal()
                 |> take(1)
                 |> map { next in
                     var updatedResults = initial
-                    updatedResults.append(next)
+                    if let next {
+                        updatedResults.append(next)
+                    }
                     return updatedResults
                 }
             }

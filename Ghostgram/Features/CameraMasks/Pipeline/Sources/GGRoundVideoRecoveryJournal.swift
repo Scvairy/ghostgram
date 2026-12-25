@@ -5,12 +5,12 @@
 // The camera writes each clip of a round video to its own file in the temporary directory. While a chat's round
 // video camera is open, this journal keeps on disk which chat it is for and which clip files it has: finished
 // clips (after the audio processing, GGRoundCameraSupport.processClip) and the ones still being recorded or
-// processed. The recorders write movie fragments meanwhile (`fragmentInterval`), so a clip cut off by a crash can
-// still be read up to its last fragment; a finished file is the usual unfragmented MP4. The journal is removed
-// when the camera closes: the video was sent, saved as a draft or thrown away.
+// processed. Only finished clips can be read after a crash: the one cut off has no movie header yet, and is skipped.
+// The recorders must not set `movieFragmentInterval` to change that: AVAssetWriter then fails now and then at a
+// fragment boundary (MovieHeaderMaker, -11800 / -16341), which stopped recordings halfway and lost them.
+// The journal is removed when the camera closes: the video was sent, saved as a draft or thrown away.
 
 import Foundation
-import CoreMedia
 
 public final class GGRoundVideoRecoveryJournal {
     public struct Target: Codable, Equatable {
@@ -41,9 +41,6 @@ public final class GGRoundVideoRecoveryJournal {
 
     public static let shared = GGRoundVideoRecoveryJournal()
 
-    /// How often a recording writes a movie fragment: what a crash can cost at most.
-    public static let fragmentInterval = CMTime(seconds: 1.0, preferredTimescale: 600)
-
     private let lock = NSLock()
     private var entry: Entry?
 
@@ -57,13 +54,6 @@ public final class GGRoundVideoRecoveryJournal {
 
     private static var fileURL: URL {
         return GGRoundVideoRecoveryJournal.directory.appendingPathComponent("round-video.json")
-    }
-
-    /// A round video for a chat is being recorded: the recorders write movie fragments.
-    public var isActive: Bool {
-        self.lock.lock()
-        defer { self.lock.unlock() }
-        return self.entry != nil
     }
 
     public func begin(target: Target) {

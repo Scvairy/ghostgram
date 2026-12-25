@@ -66,7 +66,9 @@ final class GGRoundCameraSupport {
     private var isProcessingClip = false
     /// Clips handed to `processClip` and not given back yet.
     private(set) var pendingClipCount = 0
-    /// Fires on the main thread after a clip was given back (added or refused).
+    /// Clips the camera was asked to finish and never delivered (`clipWasLost`).
+    private var lostClipCount = 0
+    /// Fires on the main thread after a clip was given back (added or refused) or lost.
     private let clipsSettled = ValuePipe<Void>()
 
     init(context: AccountContext, usesModernCamera: Bool, present: @escaping (UIViewController) -> Void) {
@@ -512,6 +514,12 @@ final class GGRoundCameraSupport {
         }))
     }
 
+    /// The camera ended a clip without a result: `settledResults` must not wait for it.
+    func clipWasLost() {
+        self.lostClipCount += 1
+        self.clipsSettled.putNext(Void())
+    }
+
     /// `currentResults` of the screen while clips go through the audio processing: the results once
     /// every clip has been given back, and also the one the camera is still finishing
     /// (`waitsForNextClip`, the screen's «waiting for the next result»). nil: no processing in this
@@ -521,13 +529,14 @@ final class GGRoundCameraSupport {
             return nil
         }
         let expectedCount = results().count + self.pendingClipCount + (waitsForNextClip ? 1 : 0)
+        let initialLostClipCount = self.lostClipCount
         let clipsSettled = self.clipsSettled
         return Signal<[T], NoError> { [weak self] subscriber in
             let isSettled: () -> Bool = {
                 guard let self else {
                     return true
                 }
-                return self.pendingClipCount == 0 && results().count >= expectedCount
+                return self.pendingClipCount == 0 && results().count + (self.lostClipCount - initialLostClipCount) >= expectedCount
             }
             if isSettled() {
                 subscriber.putNext(results())

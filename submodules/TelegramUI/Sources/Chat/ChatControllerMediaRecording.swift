@@ -189,6 +189,13 @@ extension ChatControllerImpl {
                         guard var message else {
                             self.recorderFeedback?.error()
                             self.recorderFeedback = nil
+                            // GHOST: a paused recording whose file was lost has its preview draft already: it goes with the camera
+                            self.recorderDataDisposable.set(nil)
+                            if case .video = self.presentationInterfaceState.interfaceState.mediaDraftState {
+                                self.updateChatPresentationInterfaceState(animated: true, interactive: true, {
+                                    $0.updatedInterfaceState { $0.withUpdatedMediaDraftState(nil) }
+                                })
+                            }
                             self.videoRecorder.set(.single(nil))
                             return
                         }

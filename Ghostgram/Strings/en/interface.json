@@ -222,7 +222,7 @@
   "interface.menu.reactionsFooter": "Your set comes first in a message's reaction panel.",
   "interface.menu.reactionsHeader": "Reactions",
   "interface.menu.recoverRecordings": "Recover Unsent Recordings",
-  "interface.menu.recoverRecordingsInfo": "A voice or video message that couldn't be sent because the app froze or crashed while recording comes back at the next launch",
+  "interface.menu.recoverRecordingsInfo": "A voice or video message that couldn't be sent because the app froze or crashed while recording comes back at the next launch. Of a video message, only the parts finished before the crash (with a pause) come back",
   "interface.menu.rememberLastFolder": "Open the Last Folder",
   "interface.menu.rememberLastFolderInfo": "After launch the list opens on the folder you were in",
   "interface.menu.roundInForums": "Round in Forums",

@@ -202,6 +202,7 @@ final class VideoRecorder {
         case arming
         case writing
         case stopping
+        case interrupted // GHOST: failed with a recorded part: takes no more samples, stop() finishes the file (see fail)
         case finishing
         case finished
         case failed
@@ -409,7 +410,7 @@ final class VideoRecorder {
         orientation: AVCaptureVideoOrientation
     ) {
         dispatchPrecondition(condition: .onQueue(self.mediaQueue))
-        guard !self.isTerminal, self.state != .finishing else {
+        guard !self.isTerminal, self.state != .finishing, self.state != .interrupted /* GHOST */ else {
             return
         }
 
@@ -489,7 +490,7 @@ final class VideoRecorder {
 
     func appendAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
         dispatchPrecondition(condition: .onQueue(self.mediaQueue))
-        guard self.hasAudio, !self.isTerminal, self.state != .finishing, CMSampleBufferDataIsReady(sampleBuffer),
+        guard self.hasAudio, !self.isTerminal, self.state != .finishing, self.state != .interrupted /* GHOST */, CMSampleBufferDataIsReady(sampleBuffer),
               let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer),
               CMFormatDescriptionGetMediaType(formatDescription) == kCMMediaType_Audio else {
             return
@@ -568,6 +569,11 @@ final class VideoRecorder {
         }
 
         self.stopRequested = true
+        // GHOST: the recorded part of an interrupted recording, at once: no more samples come (see fail)
+        if self.state == .interrupted {
+            self.finishWriting()
+            return
+        }
         if self.state == .writing {
             self.state = .stopping
         }
@@ -631,10 +637,6 @@ final class VideoRecorder {
             return
         }
         assetWriter.shouldOptimizeForNetworkUse = false
-        // GHOST: movie fragments, so a round video cut off by a crash can be recovered (GGRoundVideoRecoveryJournal)
-        if GGRoundVideoRecoveryJournal.shared.isActive {
-            assetWriter.movieFragmentInterval = GGRoundVideoRecoveryJournal.fragmentInterval
-        }
 
         let compressionProperties: [String: Any] = [
             AVVideoAverageBitRateKey: self.ggRecording.bitrate(defaultKbps: 1200), // GHOST: bitrate setting
@@ -998,6 +1000,7 @@ final class VideoRecorder {
 
     private func maybeFinish() {
         guard self.stopRequested,
+              self.state != .interrupted, self.state != .finishing, !self.isTerminal, // GHOST: a failure in the same pass already finished it (see fail)
               self.videoReachedStopTarget,
               self.audioReachedStopTarget,
               self.pendingAudioBuffers.isEmpty,
@@ -1021,7 +1024,7 @@ final class VideoRecorder {
     }
 
     private func finishWriting() {
-        guard self.state == .writing || self.state == .stopping,
+        guard self.state == .writing || self.state == .stopping || self.state == .interrupted /* GHOST */,
               let assetWriter = self.assetWriter,
               let videoInput = self.videoInput,
               let lastVideoTime = self.lastVideoTime else {
@@ -1059,7 +1062,21 @@ final class VideoRecorder {
     }
 
     private func fail(_ error: CameraRecordingError = .videoRecorderInitializationError) {
-        guard !self.isTerminal else {
+        guard !self.isTerminal, self.state != .interrupted /* GHOST */ else {
+            return
+        }
+        // GHOST: a failure after something was recorded (seen on a camera flip) deleted the clip, and the screen
+        // silently started a new one with the legacy camera. While the writer still works the recorded part is kept:
+        // the screen is told, ends the segment, and stop() finishes the file.
+        self.log?("recording failed: \(error), state \(self.state), writer status \(self.assetWriter?.status.rawValue ?? -1), writer error \(self.assetWriter?.error.map { String(describing: $0) } ?? "none"), recorded \(self.lastVideoTime.flatMap { last in self.recordingStartTime.map { (last - $0).seconds } } ?? 0.0)s, camera switch \(self.singleCameraSwitch != nil)")
+        if self.state == .writing || self.state == .stopping, self.assetWriter?.status == .writing, self.recordingStartTime != nil, self.lastVideoTime != nil {
+            self.state = .interrupted
+            self.discardSingleCameraSwitch()
+            self.pendingAudioBuffers.removeAll()
+            self.runtimeFailure(error)
+            if self.stopRequested {
+                self.finishWriting()
+            }
             return
         }
         self.state = .failed

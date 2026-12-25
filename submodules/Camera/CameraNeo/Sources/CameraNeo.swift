@@ -1190,6 +1190,7 @@ final class CameraNeo: NSObject, CameraProtocol {
             return
         }
         guard AVError(_nsError: errorValue).code == .mediaServicesWereReset else {
+            self.log?("session runtime error: \(errorValue.domain) \(errorValue.code)") // GHOST
             self.ggSessionDidFail() // GHOST: see ggSessionDidFail
             return
         }
@@ -1227,15 +1228,18 @@ extension CameraNeo {
     /// Any other runtime error stops the session for good (a dual-camera session over its hardware
     /// budget, a device it can not run…). Upstream ignored it, so the recording waited for frames that
     /// never came; now it fails, and the round camera screen goes on with the legacy camera
-    /// (`VideoMessageCameraScreen.Node.ggFallBackToLegacyCamera`). Only once the session has stopped,
-    /// and only before anything was recorded: a clip already under way is finished by «stop» as before.
+    /// (`VideoMessageCameraScreen.Node.ggFallBackToLegacyCamera`). Only once the session has stopped.
+    /// A clip already under way ends there and keeps its recorded part (`VideoRecorder.fail`): the
+    /// screen went on as if it were still recording. The camera itself is not marked as failed then.
     func ggSessionDidFail() {
         self.sessionQueue.async { [weak self] in
-            guard let self, !self.isInvalidated, !self.session.isRunning, self.recordingDuration.with({ $0 }) == 0.0 else {
+            guard let self, !self.isInvalidated, !self.session.isRunning else {
                 return
             }
             let error = CameraRecordingError.videoRecorderInitializationError
-            let _ = self.captureInitializationStatus.modify { _ in .failed(error) }
+            if self.recordingDuration.with({ $0 }) == 0.0 {
+                let _ = self.captureInitializationStatus.modify { _ in .failed(error) }
+            }
             self.mediaQueue.async { [weak self] in
                 self?.recorder?.failInitialization(error)
             }
