@@ -130,6 +130,9 @@ public enum GGCameraHooks {
     /// Asked once per round-video camera screen, on the main thread. The first non-nil answer wins.
     public static let roundVideoCamera = GGHookPoint<(GGRoundVideoCameraContext) -> GGRoundVideoCameraExtension?>("camera.roundVideoCamera")
 
+    /// Whether `roundVideoCamera` would answer for this account now, without building anything (main thread).
+    public static let roundVideoCameraIsActive = GGHookPoint<(GGAccountID?) -> Bool>("camera.roundVideoCameraIsActive")
+
     /// Asked for every pass over a recorded clip's audio (background queue). Return nil when the
     /// effect is off or would not change the sound; every non-nil stage is applied in `order`.
     public static let roundVideoAudioStage = GGHookPoint<(GGRoundVideoAudioFormat) -> GGRoundVideoAudioStage?>("camera.roundVideoAudioStage")

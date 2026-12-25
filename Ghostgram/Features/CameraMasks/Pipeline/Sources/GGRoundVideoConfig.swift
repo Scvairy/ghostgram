@@ -239,3 +239,41 @@ public enum GGRoundVideoConfig {
         return status == noErr
     }()
 }
+
+/// Telegram 13.5.2 records round videos on a new screen (two cameras, shapes) that has none of
+/// Ghostgram's camera features. While one of them is on, the previous screen, which has them all, records:
+/// above all the voice changer and «no sound», without which the real voice would be sent.
+public enum GGRoundVideoRecorderChoice {
+    /// Main thread; asked when the video button is about to record.
+    public static func needsGhostgramRecorder(accountId: GGAccountID?) -> Bool {
+        if GGRoundVideoRecorderChoice.recordingSettings.contains(where: { !$0.isDefault() }) {
+            return true
+        }
+        if GGRoundVideoAudioProcessor.isNeeded(accountId: accountId) {
+            return true
+        }
+        return GGCameraHooks.roundVideoCameraIsActive.handlers.contains(where: { $0(accountId) })
+    }
+
+    /// What changes the recording. Not here: the watermark's look (nothing while the watermark is off), the
+    /// remembered zoom value and the gallery settings.
+    static let recordingSettings: [GGRoundVideoAnySetting] = [
+        GGRoundVideoAnySetting(GGRoundVideoSettings.resolution),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.bitrate),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.codec),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.frameRate),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.stabilization),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.startWithRearCamera),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.startZoom),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.rememberZoom),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.zoomSlider),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.rearHalfZoom),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.flipAnimation),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.countdown),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.viewOnceByDefault),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.sendAsRegularVideo),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.saveCopyToGallery),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.microphoneMode),
+        GGRoundVideoAnySetting(GGRoundVideoSettings.watermark)
+    ]
+}

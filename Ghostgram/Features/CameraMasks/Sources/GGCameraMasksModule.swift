@@ -27,6 +27,9 @@ public enum GGCameraMasksModule {
             }
             return GGRoundVideoMasksExtension(accountId: context.accountId)
         }, order: 100)
+        GGCameraHooks.roundVideoCameraIsActive.register({ accountId in
+            return GGMaskEngine.isActive(for: accountId)
+        }, order: 100)
 
         // Calls: one processor in the capturer's frame hook (returns at once while masks are off),
         // the virtual camera's capturer, and two buttons in the call screen's column.

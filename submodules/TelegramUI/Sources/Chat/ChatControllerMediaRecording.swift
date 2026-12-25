@@ -115,6 +115,8 @@ import WallpaperGalleryScreen
 import WallpaperGridScreen
 import VideoMessageCameraScreen
 import DualVideoMessageCamera
+import GGCore // GHOST
+import GGCameraPipeline // GHOST
 import TopMessageReactions
 import AudioWaveform
 import PeerNameColorScreen
@@ -160,7 +162,7 @@ extension ChatControllerImpl {
         // The dual screen sends by itself, and is gone before the chat could ask: where a send needs the chat's
         // preview first (paid messages: the price and its confirmation; slowmode), today's screen records.
         let sendNeedsChatPreview = self.presentationInterfaceState.sendPaidMessageStars != nil || self.presentationInterfaceState.slowmodeState != nil
-        if !isScheduledMessagesChat, !sendNeedsChatPreview, DualVideoMessageAvailability.isRecordingEnabled(context: self.context) {
+        if !isScheduledMessagesChat, !sendNeedsChatPreview, DualVideoMessageAvailability.isRecordingEnabled(context: self.context), !GGRoundVideoRecorderChoice.needsGhostgramRecorder(accountId: self.context.account.id.gg) /* GHOST: masks, voice changer and the round video settings live on the previous screen */ {
             self.requestDualVideoRecorder()
             return
         }
@@ -274,7 +276,7 @@ extension ChatControllerImpl {
     /// The button records video: what the recording screen opens with gets ready now, not while it opens (an older phone
     /// takes seconds over it the first time, the circle empty meanwhile). Cheap to call again.
     func prepareDualVideoRecorder() {
-        guard self.presentationInterfaceState.interfaceState.mediaRecordingMode == .video, DualVideoMessageAvailability.isRecordingEnabled(context: self.context) else {
+        guard self.presentationInterfaceState.interfaceState.mediaRecordingMode == .video, DualVideoMessageAvailability.isRecordingEnabled(context: self.context), !GGRoundVideoRecorderChoice.needsGhostgramRecorder(accountId: self.context.account.id.gg) /* GHOST */ else {
             return
         }
         DualVideoMessageCameraScreen.prepare()
