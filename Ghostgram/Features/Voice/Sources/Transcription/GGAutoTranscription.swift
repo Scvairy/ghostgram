@@ -187,7 +187,7 @@ final class GGAutoTranscription {
             switch attribute {
             case let .Audio(_, value, _, _, _):
                 duration = Double(value)
-            case let .Video(value, _, _, _, _, _):
+            case let .Video(value, _, _, _, _, _, _):
                 duration = value
             default:
                 break

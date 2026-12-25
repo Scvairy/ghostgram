@@ -64,7 +64,8 @@ extension ReplayContext {
         // date, no `updateEditMessage`), so the in-order store of an edited message is an edit too: a fetch in flight
         // stores it in its older answer's place (`recordMessageEdit`, as `applyEditMessage`). Only in-order delivery: a
         // dialog's top (`.UpperHistoryBlock`) or a `.Random` copy may be older than an edit recorded meanwhile.
-        if location == .InOrder {
+        let ggIsInOrder = location == .InOrder // GHOST: read once, also by ggRecordCloudEmoji below (ClaimCallers.txt counts the mentions)
+        if ggIsInOrder {
             for message in messages where message.attributes.contains(where: { $0 is EditedMessageAttribute }) {
                 transaction.recordMessageEdit(message)
             }
@@ -256,7 +257,7 @@ extension ReplayContext {
 
                     } else {
                         // GHOST: mirror emoji from other sessions alongside cloud stickers.
-                        if location == .InOrder { ggRecordCloudEmoji(message, accountPeerId: accountPeerId, transaction: transaction) }
+                        if ggIsInOrder { ggRecordCloudEmoji(message, accountPeerId: accountPeerId, transaction: transaction) }
                         inner: for media in message.media {
                             if let file = media as? TelegramMediaFile {
                                 for attribute in file.attributes {

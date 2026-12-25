@@ -59,7 +59,7 @@ enum GGRoundVideoImportHandler {
         var videoDuration: Double?
         var videoSize: PixelDimensions?
         for attribute in file.attributes {
-            if case let .Video(duration, size, _, _, _, _) = attribute {
+            if case let .Video(duration, size, _, _, _, _, _) = attribute {
                 videoDuration = duration
                 videoSize = size
             }

@@ -464,7 +464,7 @@ final class GGFakeGiftsResaleController: GGFakeGiftsTilesController {
     private var filters: [Int: ResaleGiftsContext.Attribute] = [:]
 
     init(context: AccountContext, giftId: Int64, title: String) {
-        self.resaleContext = ResaleGiftsContext(account: context.account, giftId: giftId, forCrafting: false)
+        self.resaleContext = ResaleGiftsContext(account: context.account, source: .collection(giftId: giftId), forCrafting: false)
         super.init(context: context, title: title, segments: [], searchPlaceholder: GGStrings.FakeGifts.Catalog.searchNumber)
         self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: GGStrings.FakeGifts.Catalog.filter, style: .plain, target: self, action: #selector(self.filterPressed))
         self.stateDisposable.set((self.resaleContext.state
