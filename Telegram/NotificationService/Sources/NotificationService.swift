@@ -562,6 +562,8 @@ private struct NotificationContent: CustomStringConvertible {
     var senderImage: INImage?
     
     var isLockedMessage: String?
+
+    var ggIsReaction = false // GHOST: a push about a reaction, see GGReactionNotification
     
     init(isLockedMessage: String?) {
         self.isLockedMessage = isLockedMessage
@@ -1382,6 +1384,7 @@ private final class NotificationServiceHandler {
                         if let aps = payloadJson["aps"] as? [String: Any], var peerId = peerId {
                             var content: NotificationContent = NotificationContent(isLockedMessage: isLockedMessage)
                             content.recipientAccountName = recipientAccountName
+                            content.ggIsReaction = ggIsReactionPush(payload: payloadJson) // GHOST: see GGReactionNotification
                             ggMarkNotificationContent(&content.userInfo, payload: payloadJson) // GHOST: pinned / mention flags for GGNotificationServiceHooks.content
                             if let alert = aps["alert"] as? [String: Any] {
                                 if let topicTitleValue = payloadJson["topic_title"] as? String {
@@ -2190,7 +2193,7 @@ private final class NotificationServiceHandler {
 
                                                 Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
-                                                if wasDisplayed {
+                                                if wasDisplayed && !content.ggIsReaction { // GHOST: each reaction to a message is shown
                                                     content = NotificationContent(isLockedMessage: nil)
                                                     Logger.shared.log("NotificationService \(episode)", "Was already displayed, skipping content")
                                                 } else if let messageId {
@@ -2289,7 +2292,13 @@ private final class NotificationServiceHandler {
                                             }
                                         }
                                         
-                                        if let messageId = messageId {
+                                        // GHOST: the message a reaction push names is the own one reacted to, read long ago: neither the
+                                        // read check below nor the "was displayed" one may blank the push (GGReactionNotification)
+                                        if !content.ggIsReaction, let message = messageId.flatMap(transaction.getMessage) {
+                                            content.ggIsReaction = ggIsReactionPush(markedInPayload: false, message: message, accountPeerId: stateManager.accountPeerId)
+                                        }
+                                        
+                                        if let messageId = messageId, !content.ggIsReaction {
                                             if let readState = transaction.getCombinedPeerReadState(messageId.peerId) {
                                                 for (namespace, state) in readState.states {
                                                     if namespace == messageId.namespace {
@@ -2321,7 +2330,12 @@ private final class NotificationServiceHandler {
                                             var content = content
                                             
                                             let storedMessage = messageId.flatMap(transaction.getMessage)
-                                            if let message = storedMessage, !message.containsSecretMedia, !message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
+                                            // GHOST: a reaction push keeps the server's text (the stored message is the one reacted
+                                            // to, its text would read as a new message) and is titled with the group's name.
+                                            if let message = storedMessage, content.body != nil, ggIsReactionPush(markedInPayload: content.ggIsReaction, message: message, accountPeerId: stateManager.accountPeerId) {
+                                                let showsPreviews = messagesForNotification(transaction: transaction, id: message.id, alwaysReturnMessage: true).displayContents
+                                                content.title = ggReactionNotificationTitle(serverTitle: content.title, chat: message.peers[message.id.peerId], showsPreviews: showsPreviews)
+                                            } else if let message = storedMessage, !message.containsSecretMedia, !message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
                                                 if enableInlineEmoji, let author = message.author {
                                                     let authorTitle = author.debugDisplayTitle
                                                     var needsPrefix = false
@@ -2339,6 +2353,11 @@ private final class NotificationServiceHandler {
                                                             if case let .CustomEmoji(_, fileId) = entity.type {
                                                                 content.customEmoji.append(NotificationContent.CustomEmoji(range: (entity.range.lowerBound + messagePrefixLength) ..< (entity.range.upperBound + messagePrefixLength), fileId: fileId))
                                                             }
+                                                        }
+                                                        // GHOST: no title: the chat's message previews are off (the server's body stays) or the
+                                                        // message was already read (blanked above): its text must not come back
+                                                        if content.title?.isEmpty ?? true {
+                                                            content.customEmoji = []
                                                         }
                                                         if !content.customEmoji.isEmpty {
                                                             content.body = messagePrefix + message.text
