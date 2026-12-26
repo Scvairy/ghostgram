@@ -5953,7 +5953,7 @@ final class PostboxImpl {
     
     public func installStoreMessageAction(peerId: PeerId, _ f: @escaping ([StoreMessage], Transaction) -> Void) -> Disposable {
         let disposable = MetaDisposable()
-        self.queue.async {
+        self.queue.async { [self] in // GHOST: retain through registration, then capture weakly in disposal.
             if self.installedMessageActionsByPeerId[peerId] == nil {
                 self.installedMessageActionsByPeerId[peerId] = Bag()
             }
@@ -5971,7 +5971,7 @@ final class PostboxImpl {
     
     public func installStoreOrUpdateMessageAction(peerId: PeerId, action: StoreOrUpdateMessageAction) -> Disposable {
         let disposable = MetaDisposable()
-        self.queue.async {
+        self.queue.async { [self] in // GHOST: retain through registration, then capture weakly in disposal.
             if self.installedStoreOrUpdateMessageActionsByPeerId[peerId] == nil {
                 self.installedStoreOrUpdateMessageActionsByPeerId[peerId] = Bag()
             }
