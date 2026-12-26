@@ -163,6 +163,8 @@ public let telegramPostboxSeedConfiguration: SeedConfiguration = {
             if let translation = keptTranslation(previous: previous, previousText: previousText, updated: updated, updatedText: updatedText) {
                 updated.append(translation)
             }
+            // GHOST: features keep their local attributes when the server stores a message again (GGMessageAttributeHooks.mergeAttributes)
+            ggMergeFeatureAttributes(previous, &updated)
             var audioTranscription: AudioTranscriptionMessageAttribute?
             for attribute in previous {
                 if let attribute = attribute as? AudioTranscriptionMessageAttribute {

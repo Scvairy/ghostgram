@@ -488,10 +488,12 @@ private final class FetchImpl {
             if isStory {
                 self.defaultPartSize = 512 * 1024
             } else {
-                self.defaultPartSize = 128 * 1024
+                // GHOST: features may tune download parts (GGNetworkHooks.downloadParameters)
+                self.defaultPartSize = ggDownloadPartSize(128 * 1024, fileSize: size)
             }
             self.cdnPartSize = 128 * 1024
-            self.masterPendingParts = fastDownloadMasterPendingParts
+            // GHOST: features may tune download parts (GGNetworkHooks.downloadParameters)
+            self.masterPendingParts = ggDownloadPendingParts(fastDownloadMasterPendingParts, fileSize: size)
             self.cdnPendingParts = fastDownloadCdnPendingParts
             
             // The resource id tells concurrent downloads apart; an Api value prints only its constructor name.

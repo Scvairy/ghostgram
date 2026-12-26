@@ -32,6 +32,7 @@ let package = Package(
         .package(name: "SimBindRules", path: "../SimBindRules"),
         // The Lean sync core: run SyncCore/generate-swiftpm.sh first (its sources are generated).
         .package(name: "LeanSyncCore", path: "./SyncCore"),
+        .package(name: "GGCore", path: "../../Ghostgram/GGCore"),
     ],
     targets: [
         // Targets are the basic building blocks of a package. A target can define a module or a test suite.
@@ -53,10 +54,11 @@ let package = Package(
                            .product(name: "EncryptionProvider", package: "EncryptionProvider", condition: nil),
                            .product(name: "MediaPreuploadRegistry", package: "MediaPreuploadRegistry", condition: nil),
                            .product(name: "SimBindRules", package: "SimBindRules", condition: nil),
-                           .product(name: "LeanSyncCoreC", package: "LeanSyncCore", condition: nil)],
+                           .product(name: "LeanSyncCoreC", package: "LeanSyncCore", condition: nil),
+                           .product(name: "GGCore", package: "GGCore", condition: nil)],
             path: "Sources",
             swiftSettings: [
-                .unsafeFlags(["-warnings-as-errors"]),
+                .unsafeFlags(["-warnings-as-errors", "-Wwarning", "ImplicitStrongCapture"]),
                 .define("TELEGRAM_NEWS_FEED_API"),
                 .define("TELEGRAM_BOT_PROFILE_WIDGET_API"),
                 .define("TELEGRAM_AGENT_API"),
