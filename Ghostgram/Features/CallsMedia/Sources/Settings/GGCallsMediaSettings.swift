@@ -77,7 +77,8 @@ enum GGCallsMediaSettings {
 
     // MARK: Gallery
 
-    static let videoSpeedLock = GGSetting<Bool>("gallery.videoSpeedLock", default: false)
+    /// On by default (owner's request 2026-12-25): the pull-down lock is part of the speed hold.
+    static let videoSpeedLock = GGSetting<Bool>("gallery.videoSpeedLock", default: true)
     /// On by default: Swiftgram adds both items always (W6-SGD, owner's decision 2026-10-29).
     static let copyPhotoItem = GGSetting<Bool>("gallery.copyPhoto", default: true)
     static let airPlayItem = GGSetting<Bool>("gallery.airPlay", default: true)
