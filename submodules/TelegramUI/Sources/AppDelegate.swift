@@ -709,7 +709,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             return true
         }
         // GHOST: Ghostgram core and feature modules, before the AccountManager and the accounts (FOUNDATION_SPEC §2)
-        ggApplicationDidLaunch(appGroupPath: appGroupUrl.path)
+        ggApplicationDidLaunch(appGroupPath: ggLaunchDataPath(appGroupPath: appGroupUrl.path))
         
         var isDebugConfiguration = false
         #if DEBUG
@@ -1145,7 +1145,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
         }
         
-        let sharedContextSignal = currentPresentationDataAndSettings(accountManager: accountManager, systemUserInterfaceStyle: systemUserInterfaceStyle)
+        // GHOST: a UI test of the screens behind the login gets its offline account first (GGUITestSupport)
+        let sharedContextSignal = ggAfterUITestAccount(currentPresentationDataAndSettings(accountManager: accountManager, systemUserInterfaceStyle: systemUserInterfaceStyle), rootPath: rootPath, accountManager: accountManager, networkArguments: networkArguments, encryptionParameters: encryptionParameters)
         |> map { initialPresentationDataAndSettings -> (AccountManager, InitialPresentationDataAndSettings) in
             return (accountManager, initialPresentationDataAndSettings)
         }
@@ -1598,6 +1599,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     if firstTime {
                         self.runCommentsCacheResetLaunchArguments(context: context.context)
                         self.runStateSyncLaunchArguments(context: context.context)
+                        GGUITestSupport.start(context: context.context, navigationController: context.rootController) // GHOST: the walk over Ghostgram's screens
                     }
                     #endif
                     
