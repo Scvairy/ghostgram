@@ -9,7 +9,7 @@ swift_library(
     # (SyncCore/generate-swiftpm.sh); Bazel uses the copy it generates itself.
     srcs = glob(
         ["Sources/**/*.swift"],
-        exclude = ["Sources/**/SwiftPMGenerated/**"],
+        exclude = ["Sources/**/SwiftPMGenerated/**", "Sources/Ghostgram/**"],
     ) + ["//submodules/TelegramCore/SyncCore:SyncCoreBindingsSwift"] + [
         # GHOST: GGCore bridge (W1-1) and Core extension points compiled into TelegramCore
         "//Ghostgram/GGCore:TelegramCoreBridgeSources",
@@ -27,7 +27,7 @@ swift_library(
     deps = [
         "//submodules/TelegramCore/SyncCore:LeanSyncCoreC",
         "//submodules/TelegramApi:TelegramApi",
-        "//submodules/MtProtoKit:MtProtoKit",
+        "//submodules/MTProtoRustEngine/Primitives:NetworkPrimitives",
         "//submodules/MediaPreuploadRegistry:MediaPreuploadRegistry",
         "//submodules/SimBindRules:SimBindRules",
         "//submodules/WebProxyTransport:WebProxyTransport",
@@ -73,7 +73,7 @@ swift_library(
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/TelegramApi:TelegramApi",
         "//submodules/Utils/RangeSet:RangeSet",
-        "//submodules/MtProtoKit:MtProtoKit",
+        "//submodules/MTProtoRustEngine/Primitives:NetworkPrimitives",
         "//submodules/Postbox:Postbox",
         "//submodules/WebProxyTransport:WebProxyTransport",
         "//submodules/SimBindRules:SimBindRules",

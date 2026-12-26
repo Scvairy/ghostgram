@@ -1,6 +1,6 @@
 #import <ShareItemsImpl/TGItemProviderSignals.h>
 
-#import <MtProtoKit/MtProtoKit.h>
+#import <SSignalKit/SSignalKit.h>
 
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -19,7 +19,7 @@ static CGFloat ggPhotoMaxPixelSize = 0.0;
     ggPhotoMaxPixelSize = size;
 }
 
-+ (NSArray<MTSignal *> *)itemSignalsForInputItems:(NSArray *)inputItems
++ (NSArray<SSignal *> *)itemSignalsForInputItems:(NSArray *)inputItems
 {
     NSMutableArray *itemSignals = [[NSMutableArray alloc] init];
     NSMutableArray *providers = [[NSMutableArray alloc] init];
@@ -58,7 +58,7 @@ static CGFloat ggPhotoMaxPixelSize = 0.0;
     {
         providerIndex++;
         
-        MTSignal *dataSignal = nil;
+        SSignal *dataSignal = nil;
         if ([provider hasItemConformingToTypeIdentifier:UTTypeAudio.identifier])
             dataSignal = [self signalForAudioItemProvider:provider];
         else if ([provider hasItemConformingToTypeIdentifier:UTTypeMovie.identifier])
@@ -69,11 +69,11 @@ static CGFloat ggPhotoMaxPixelSize = 0.0;
             dataSignal = [self signalForImageItemProvider:provider];
         else if ([provider hasItemConformingToTypeIdentifier:UTTypeFileURL.identifier])
         {
-            dataSignal = [[self signalForUrlItemProvider:provider] mapToSignal:^MTSignal *(NSURL *url)
+            dataSignal = [[self signalForUrlItemProvider:provider] mapToSignal:^SSignal *(NSURL *url)
             {
                 NSData *data = [[NSData alloc] initWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:nil];
                 if (data == nil)
-                    return [MTSignal fail:nil];
+                    return [SSignal fail:nil];
                 NSString *fileName = [[url pathComponents] lastObject];
                 if (fileName.length == 0)
                     fileName = @"file.bin";
@@ -81,7 +81,7 @@ static CGFloat ggPhotoMaxPixelSize = 0.0;
                 NSString *mimeType = [TGMimeTypeMap mimeTypeForExtension:[extension lowercaseString]];
                 if (mimeType == nil)
                     mimeType = @"application/octet-stream";
-                return [MTSignal single:@{@"data": data, @"fileName": fileName, @"mimeType": mimeType}];
+                return [SSignal single:@{@"data": data, @"fileName": fileName, @"mimeType": mimeType}];
             }];
         }
         else if ([provider hasItemConformingToTypeIdentifier:UTTypeVCard.identifier])
@@ -128,9 +128,9 @@ static CGFloat ggPhotoMaxPixelSize = 0.0;
     return itemSignals;
 }
 
-+ (MTSignal *)signalForDataItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForDataItemProvider:(NSItemProvider *)itemProvider
 {
-    return [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    return [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:UTTypeData.identifier options:nil completionHandler:^(NSData *data, NSError *error)
         {
@@ -175,9 +175,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     return size;
 }
 
-+ (MTSignal *)signalForImageItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForImageItemProvider:(NSItemProvider *)itemProvider
 {
-    return [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    return [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         bool preferAsFile = false;
         
@@ -308,9 +308,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     }];
 }
 
-+ (MTSignal *)signalForAudioItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForAudioItemProvider:(NSItemProvider *)itemProvider
 {
-    MTSignal *itemSignal = [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    SSignal *itemSignal = [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:UTTypeAudio.identifier options:nil completionHandler:^(NSURL *url, NSError *error)
         {
@@ -329,7 +329,7 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     {
         AVAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
         if (asset == nil)
-            return [MTSignal fail:nil];
+            return [SSignal fail:nil];
         
         NSString *extension = url.pathExtension;
         NSString *mimeType = [TGMimeTypeMap mimeTypeForExtension:[extension lowercaseString]];
@@ -377,9 +377,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     }];
 }
 
-+ (MTSignal *)detectRoundVideo:(AVAsset *)asset
++ (SSignal *)detectRoundVideo:(AVAsset *)asset
 {
-    MTSignal *imageSignal = [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subsriber)
+    SSignal *imageSignal = [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subsriber)
     {
         AVAssetImageGenerator *imageGenerator = [[AVAssetImageGenerator alloc] initWithAsset:asset];
         imageGenerator.appliesPreferredTrackTransform = true;
@@ -396,7 +396,7 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
             }
         }];
         
-        return [[MTBlockDisposable alloc] initWithBlock:^
+        return [[SBlockDisposable alloc] initWithBlock:^
         {
             [imageGenerator cancelAllCGImageGeneration];
         }];
@@ -424,9 +424,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     }];
 }
 
-+ (MTSignal *)signalForVideoItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForVideoItemProvider:(NSItemProvider *)itemProvider
 {
-    MTSignal *assetSignal = [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    SSignal *assetSignal = [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:UTTypeMovie.identifier options:nil completionHandler:^(NSURL *url, NSError *error)
         {
@@ -445,12 +445,12 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
         return nil;
     }];
     
-    return [assetSignal mapToSignal:^MTSignal *(AVURLAsset *asset)
+    return [assetSignal mapToSignal:^SSignal *(AVURLAsset *asset)
     {
         AVAssetTrack *videoTrack = [[asset tracksWithMediaType:AVMediaTypeVideo] firstObject];
         if (videoTrack == nil)
         {
-            return [MTSignal fail:nil];
+            return [SSignal fail:nil];
         }
         else
         {
@@ -471,22 +471,22 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
             
             if (isAnimation || fabs(dimensions.width - dimensions.height) > FLT_EPSILON)
             {
-                return [MTSignal single:@{@"video": asset, @"mimeType": mimeType, @"isAnimation": @(isAnimation), @"width": @(dimensions.width), @"height": @(dimensions.height)}];
+                return [SSignal single:@{@"video": asset, @"mimeType": mimeType, @"isAnimation": @(isAnimation), @"width": @(dimensions.width), @"height": @(dimensions.height)}];
             }
             else
             {
-                return [[self detectRoundVideo:asset] mapToSignal:^MTSignal *(NSNumber *isRoundVideo)
+                return [[self detectRoundVideo:asset] mapToSignal:^SSignal *(NSNumber *isRoundVideo)
                 {
-                    return [MTSignal single:@{@"video": asset, @"mimeType": mimeType, @"isAnimation": @(isAnimation), @"width": @(dimensions.width), @"height": @(dimensions.height), @"isRoundMessage": isRoundVideo}];
+                    return [SSignal single:@{@"video": asset, @"mimeType": mimeType, @"isAnimation": @(isAnimation), @"width": @(dimensions.width), @"height": @(dimensions.height), @"isRoundMessage": isRoundVideo}];
                 }];
             }
         }
     }];
 }
 
-+ (MTSignal *)signalForUrlItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForUrlItemProvider:(NSItemProvider *)itemProvider
 {
-    return [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    return [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:UTTypeFileURL.identifier options:nil completionHandler:^(NSURL *url, NSError *error)
         {
@@ -503,9 +503,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     }];
 }
 
-+ (MTSignal *)signalForTextItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForTextItemProvider:(NSItemProvider *)itemProvider
 {
-    return [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    return [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:UTTypeText.identifier options:nil completionHandler:^(NSString *text, NSError *error)
         {
@@ -522,9 +522,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     }];
 }
 
-+ (MTSignal *)signalForTextUrlItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForTextUrlItemProvider:(NSItemProvider *)itemProvider
 {
-    return [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    return [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:UTTypeURL.identifier options:nil completionHandler:^(NSURL *url, NSError *error)
         {
@@ -541,9 +541,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     }];
 }
 
-+ (MTSignal *)signalForVCardItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForVCardItemProvider:(NSItemProvider *)itemProvider
 {
-    return [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    return [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:UTTypeVCard.identifier options:nil completionHandler:^(NSData *vcard, NSError *error)
         {
@@ -560,9 +560,9 @@ __unused static CGSize TGFitSize(CGSize size, CGSize maxSize) {
     }];
 }
 
-+ (MTSignal *)signalForPassKitItemProvider:(NSItemProvider *)itemProvider
++ (SSignal *)signalForPassKitItemProvider:(NSItemProvider *)itemProvider
 {
-    return [[MTSignal alloc] initWithGenerator:^id<MTDisposable>(MTSubscriber *subscriber)
+    return [[SSignal alloc] initWithGenerator:^id<SDisposable>(SSubscriber *subscriber)
     {
         [itemProvider loadItemForTypeIdentifier:@"com.apple.pkpass" options:nil completionHandler:^(id data, NSError *error)
         {

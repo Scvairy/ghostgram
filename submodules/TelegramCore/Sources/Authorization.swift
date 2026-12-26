@@ -2,7 +2,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 internal import TelegramApi
-import MtProtoKit
+import NetworkPrimitives
 
 
 public enum AuthorizationCodeRequestError {
@@ -91,7 +91,7 @@ func storeFutureLoginToken(accountManager: AccountManager<TelegramAccountManager
         
         var cloudValue: [Data] = []
         // GHOST: the shared Timgram iCloud store is for recents only.
-        if Bundle.main.bundleIdentifier != "me.scvairy.Timgram", let list = NSUbiquitousKeyValueStore.default.object(forKey: "T_SLTokens") as? [String] {
+        if !["me.scvairy.Timgram", "me.scvairy.Timgram.macos"].contains(Bundle.main.bundleIdentifier ?? ""), let list = NSUbiquitousKeyValueStore.default.object(forKey: "T_SLTokens") as? [String] {
             cloudValue = list.compactMap { string -> Data? in
                 guard let stringData = string.data(using: .utf8) else {
                     return nil
@@ -110,7 +110,7 @@ func storeFutureLoginToken(accountManager: AccountManager<TelegramAccountManager
         }
         
         // GHOST: keep future login tokens in the local account manager.
-        if Bundle.main.bundleIdentifier != "me.scvairy.Timgram" {
+        if !["me.scvairy.Timgram", "me.scvairy.Timgram.macos"].contains(Bundle.main.bundleIdentifier ?? "") {
             NSUbiquitousKeyValueStore.default.set(tokens.map { $0.base64EncodedString() }, forKey: "T_SLTokens")
             NSUbiquitousKeyValueStore.default.synchronize()
         }
@@ -148,7 +148,7 @@ func sendFirebaseAuthorizationCode(network: Network, phoneNumber: String, apiId:
 public func sendAuthorizationCode(accountManager: AccountManager<TelegramAccountManagerTypes>, account: UnauthorizedAccount, phoneNumber: String, apiId: Int32, apiHash: String, pushNotificationConfiguration: AuthorizationCodePushNotificationConfiguration?, firebaseSecretStream: Signal<[String: String], NoError>, syncContacts: Bool, disableAuthTokens: Bool = false, forcedPasswordSetupNotice: @escaping (Int32) -> (NoticeEntryKey, CodableEntry)?) -> Signal<SendAuthorizationCodeResult, AuthorizationCodeRequestError> {
     var cloudValue: [Data] = []
     // GHOST: the shared Timgram iCloud store is for recents only.
-    if Bundle.main.bundleIdentifier != "me.scvairy.Timgram", let list = NSUbiquitousKeyValueStore.default.object(forKey: "T_SLTokens") as? [String] {
+    if !["me.scvairy.Timgram", "me.scvairy.Timgram.macos"].contains(Bundle.main.bundleIdentifier ?? ""), let list = NSUbiquitousKeyValueStore.default.object(forKey: "T_SLTokens") as? [String] {
         cloudValue = list.compactMap { string -> Data? in
             guard let stringData = string.data(using: .utf8) else {
                 return nil

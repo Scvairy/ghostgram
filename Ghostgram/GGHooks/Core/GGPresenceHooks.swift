@@ -6,7 +6,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 internal import TelegramApi
-import MtProtoKit
+import NetworkPrimitives // TIMGRAM: Loom's core has no MtProtoKit.
 import GGCore
 
 public struct GGPresenceContext {

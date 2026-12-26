@@ -44,84 +44,38 @@ final class MutablePeerMergedOperationLogView {
                 updated = true
             }
         } else {
-            var invalidatedTail = false
-            
+            // TIMGRAM: replay only ordered appends incrementally. A remove can expose
+            // stale entries after another writer changed the tail. Reload the final
+            // transaction snapshot once and never replay the rest of that batch twice.
             for operation in operations {
                 switch operation {
                 case let .append(entry):
-                    if entry.tag == self.tag {
-                        if let tailIndex = self.tailIndex {
-                            assert(entry.mergedIndex > tailIndex)
-                            self.tailIndex = entry.mergedIndex
-                            if self.entries.count < self.limit {
-                                self.entries.append(entry)
-                                updated = true
-                            }
-                        } else {
-                            updated = true
-                            if !self.entries.isEmpty && !invalidatedTail {
-                                assertionFailure("self.entries.isEmpty == false for tag \(self.tag)")
-                            }
+                    guard entry.tag == self.tag else { continue }
+                    if self.tailIndex.map({ entry.mergedIndex > $0 }) ?? self.entries.isEmpty {
+                        self.tailIndex = entry.mergedIndex
+                        if self.entries.count < self.limit {
                             self.entries.append(entry)
-                            self.tailIndex = entry.mergedIndex
+                            updated = true
                         }
+                        continue
                     }
                 case let .updateContents(entry):
-                    if entry.tag == self.tag {
-                    loop: for i in 0 ..< self.entries.count {
-                        if self.entries[i].tagLocalIndex == entry.tagLocalIndex {
-                            self.entries[i] = entry
-                            updated = true
-                            break loop
-                        }
-                    }
-                    }
-                case let .remove(tag, _, mergedIndices):
-                    if tag == self.tag {
+                    guard entry.tag == self.tag else { continue }
+                    if let index = self.entries.firstIndex(where: { $0.mergedIndex == entry.mergedIndex }),
+                       self.entries[index].peerId == entry.peerId, self.entries[index].tagLocalIndex == entry.tagLocalIndex {
+                        self.entries[index] = entry
                         updated = true
-                        for i in (0 ..< self.entries.count).reversed() {
-                            if mergedIndices.contains(self.entries[i].mergedIndex) {
-                                self.entries.remove(at: i)
-                            }
-                        }
-                        if let tailIndex = self.tailIndex, mergedIndices.contains(tailIndex) {
-                            self.tailIndex = nil
-                            invalidatedTail = true
-                        }
+                        continue
                     }
-                }
-            }
-            
-            if updated {
-                if invalidatedTail {
-                    self.tailIndex = postbox.peerMergedOperationLogIndexTable.tailIndex(tag: self.tag)
-                }
-                if self.entries.count < self.limit {
-                    if let tailIndex = self.tailIndex {
-                        if self.entries.isEmpty || self.entries.last!.mergedIndex < tailIndex {
-                            var fromIndex: Int32 = 0
-                            if !self.entries.isEmpty {
-                                fromIndex = self.entries.last!.mergedIndex + 1
-                            }
-                            for entry in postbox.peerOperationLogTable.getMergedEntries(tag: self.tag, fromIndex: fromIndex, limit: self.limit - self.entries.count) {
-                                self.entries.append(entry)
-                            }
-                            for i in 0 ..< self.entries.count {
-                                if i != 0 {
-                                    assert(self.entries[i].mergedIndex >= self.entries[i - 1].mergedIndex + 1)
-                                }
-                            }
-                            if !self.entries.isEmpty {
-                                assert(self.entries.last!.mergedIndex <= tailIndex)
-                            }
-                        }
+                    if let last = self.entries.last, self.entries.count == self.limit, entry.mergedIndex > last.mergedIndex {
+                        continue
                     }
-                } else {
-                    assert(self.tailIndex != nil)
-                    if let tailIndex = self.tailIndex {
-                        assert(self.entries.last!.mergedIndex <= tailIndex)
-                    }
+                case let .remove(tag, _, _):
+                    guard tag == self.tag else { continue }
                 }
+                self.entries = postbox.peerOperationLogTable.getMergedEntries(tag: self.tag, fromIndex: 0, limit: self.limit)
+                self.tailIndex = postbox.peerMergedOperationLogIndexTable.tailIndex(tag: self.tag)
+                return true
             }
         }
         

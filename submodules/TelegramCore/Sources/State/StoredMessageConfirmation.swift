@@ -3,7 +3,7 @@ import Postbox
 import SwiftSignalKit
 internal import TelegramApi
 import GGCore // GHOST: hook points (GGHookPoint.isEmpty)
-import MtProtoKit
+import NetworkPrimitives
 
 /// What the server said about stored Cloud messages a regular-chat history fill did not get back, which it
 /// suspects are gone.

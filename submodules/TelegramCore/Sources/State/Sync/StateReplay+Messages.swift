@@ -3,8 +3,13 @@ import GGCore // GHOST: hook points (GGHookPoint.isEmpty)
 import Postbox
 import SwiftSignalKit
 internal import TelegramApi
-import MtProtoKit
+import NetworkPrimitives
 import EncryptionProvider
+
+#if os(macOS)
+// GHOST: notify the Mac picker after the send commits, without passing message contents.
+public let timgramOutgoingCloudMessages = ValuePipe<(PeerId, MessageId)>()
+#endif
 
 /// Messages: added (to a history, scheduled, quick replies), edited and deleted, and ephemeral replacements; what hangs
 /// off a message: polls, media and web pages, pins, views, reactions, transcriptions, extended media; drafts and
@@ -257,7 +262,16 @@ extension ReplayContext {
 
                     } else {
                         // GHOST: mirror emoji from other sessions alongside cloud stickers.
+                        #if os(macOS)
+                        if ggIsInOrder, message.authorId == accountPeerId, !message.flags.contains(.CopyProtected),
+                           !message.text.isEmpty, let id = message.index?.id, id.namespace == Namespaces.Message.Cloud {
+                            transaction.afterCommit { [accountPeerId] in
+                                timgramOutgoingCloudMessages.putNext((accountPeerId, id))
+                            }
+                        }
+                        #else
                         if ggIsInOrder { ggRecordCloudEmoji(message, accountPeerId: accountPeerId, transaction: transaction) }
+                        #endif
                         inner: for media in message.media {
                             if let file = media as? TelegramMediaFile {
                                 for attribute in file.attributes {

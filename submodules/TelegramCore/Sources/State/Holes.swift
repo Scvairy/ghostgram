@@ -3,7 +3,7 @@ import Postbox
 import SwiftSignalKit
 import GGCore // GHOST: hook points (GGHookPoint.isEmpty)
 internal import TelegramApi
-import MtProtoKit
+import NetworkPrimitives
 
 struct AccumulatedPeers {
     var peers: [PeerId: Peer] = [:]

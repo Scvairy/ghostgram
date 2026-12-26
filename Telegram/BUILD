@@ -244,7 +244,6 @@ swift_library(
         "//submodules/sqlcipher:sqlcipher",
         "//submodules/NumberPluralizationForm:NumberPluralizationForm",
         "//submodules/EncryptionProvider:EncryptionProvider",
-        "//submodules/MtProtoKit:MtProtoKit",
     ],
     module_name = "_LocalDebugOptions",
     tags = ["no-remote"],
@@ -684,47 +683,6 @@ plist_fragment(
 )
 
 plist_fragment(
-    name = "MtProtoKitInfoPlist",
-    extension = "plist",
-    template =
-    """
-    <key>CFBundleIdentifier</key>
-    <string>{telegram_bundle_id}.MtProtoKit</string>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
-    <key>CFBundleName</key>
-    <string>MtProtoKit</string>
-    <key>CFBundlePackageType</key>
-    <string>FMWK</string>
-    """.format(
-        telegram_bundle_id = telegram_bundle_id,
-    )
-)
-
-ios_framework(
-    name = "MtProtoKitFramework",
-    bundle_id = "{telegram_bundle_id}.MtProtoKit".format(
-        telegram_bundle_id = telegram_bundle_id,
-    ),
-    families = [
-        "iphone",
-        "ipad",
-    ],
-    infoplists = [
-        ":MtProtoKitInfoPlist",
-        ":BuildNumberInfoPlist",
-        ":VersionInfoPlist",
-        ":RequiredDeviceCapabilitiesPlist",
-    ],
-    minimum_os_version = minimum_os_version,
-    extension_safe = True,
-    ipa_post_processor = strip_framework,
-    deps = [
-        "//submodules/MtProtoKit:MtProtoKit",
-    ],
-)
-
-plist_fragment(
     name = "SwiftSignalKitInfoPlist",
     extension = "plist",
     template =
@@ -811,7 +769,6 @@ framework_exported_symbols(
         "//submodules/TelegramCore:TelegramCore",
     ],
     provided_by_frameworks = [
-        "//submodules/MtProtoKit:MtProtoKit",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
     ],
     clients = [
@@ -843,7 +800,6 @@ ios_framework(
         ":RequiredDeviceCapabilitiesPlist",
     ],
     frameworks = [
-        ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
     ],
     minimum_os_version = minimum_os_version,
@@ -1035,7 +991,6 @@ framework_exported_symbols(
         "//submodules/TelegramUI:TelegramUI",
     ],
     provided_by_frameworks = [
-        "//submodules/MtProtoKit:MtProtoKit",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/Postbox:Postbox",
         "//submodules/TelegramCore:TelegramCore",
@@ -1070,7 +1025,6 @@ ios_framework(
         ":RequiredDeviceCapabilitiesPlist",
     ],
     frameworks = [
-        ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
         ":TelegramCoreFramework",
         ":WidgetRuntimeFramework",
@@ -1535,6 +1489,7 @@ swift_library(
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/Postbox:Postbox",
         "//submodules/TelegramCore:TelegramCore",
+        "//submodules/MTProtoRustEngine:MTProtoRustEngine",
         "//submodules/BuildConfig:BuildConfig",
         "//submodules/DatabaseKey:DatabaseKey",
         "//submodules/OpenSSLEncryptionProvider:OpenSSLEncryptionProvider",
@@ -1783,7 +1738,6 @@ ios_extension(
     }),
     deps = ["//Telegram/NotificationService:NotificationServiceExtensionLib"],
     frameworks = [
-        ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
         ":TelegramCoreFramework",
         ":TelegramUIFramework",
@@ -2118,7 +2072,6 @@ ios_application(
         #":DefaultAppIcon",
     ] + ([":WidgetRuntimeExtension_ExtensionPoint"] if telegram_has_widget_runtime_extension else []),
     frameworks = [
-        ":MtProtoKitFramework",
         ":SwiftSignalKitFramework",
         ":TelegramCoreFramework",
         ":WidgetRuntimeFramework",

@@ -5,7 +5,7 @@
 import Foundation
 import Postbox
 import SwiftSignalKit
-import MtProtoKit
+import NetworkPrimitives // TIMGRAM: Loom's core has no MtProtoKit.
 import GGCore
 
 /// The `initConnection` fields a feature may change. nil = keep upstream's value.

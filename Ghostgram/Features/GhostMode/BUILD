@@ -25,7 +25,7 @@ swift_library(
         "//submodules/Display:Display",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         # Explicit read receipts and "offline" (HOOKS.md: «Прочитать на сервере» is the zone's own request).
-        "//submodules/MtProtoKit:MtProtoKit",
+        "//submodules/MTProtoRustEngine/Primitives:NetworkPrimitives",
         # Exception screens, menu items, toasts and alerts.
         "//submodules/ItemListUI:ItemListUI",
         "//submodules/ItemListPeerItem:ItemListPeerItem",

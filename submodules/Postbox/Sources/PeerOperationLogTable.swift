@@ -255,39 +255,40 @@ final class PeerOperationLogTable: Table {
     }
     
     func getMergedEntries(tag: PeerOperationLogTag, fromIndex: Int32, limit: Int) -> [PeerMergedOperationLogEntry] {
-        var entries: [PeerMergedOperationLogEntry] = []
-        for (peerId, tagLocalIndex, mergedIndex) in self.mergedIndexTable.getTagLocalIndices(tag: tag, fromMergedIndex: fromIndex, limit: limit) {
-            if let value = self.valueBox.get(self.table, key: self.key(peerId: peerId, tag: tag, index: tagLocalIndex)) {
-                if let entry = parseMergedEntry(peerId: peerId, tag: tag, tagLocalIndex: tagLocalIndex, value) {
-                    entries.append(entry)
-                } else {
-                    assertionFailure()
-                }
-            } else {
-                self.mergedIndexTable.remove(tag: tag, mergedIndices: [mergedIndex])
-                assertionFailure()
-            }
-        }
-        return entries
+        // TIMGRAM: both views must tolerate stale index records during recovery.
+        return self.readMergedEntries(tag: tag, peer: nil, fromIndex: fromIndex, limit: limit)
     }
-    
+
     func getMergedEntries(tag: PeerOperationLogTag, peerId: PeerId, fromIndex: Int32, limit: Int) -> [PeerMergedOperationLogEntry] {
+        return self.readMergedEntries(tag: tag, peer: peerId, fromIndex: fromIndex, limit: limit)
+    }
+
+    private func readMergedEntries(tag: PeerOperationLogTag, peer: PeerId?, fromIndex: Int32, limit: Int) -> [PeerMergedOperationLogEntry] {
         var entries: [PeerMergedOperationLogEntry] = []
-        for (peerId, tagLocalIndex, mergedIndex) in self.mergedIndexTable.getTagLocalIndices(tag: tag, peerId: peerId, fromMergedIndex: fromIndex, limit: limit) {
-            if let value = self.valueBox.get(self.table, key: self.key(peerId: peerId, tag: tag, index: tagLocalIndex)) {
-                if let entry = parseMergedEntry(peerId: peerId, tag: tag, tagLocalIndex: tagLocalIndex, value) {
-                    entries.append(entry)
-                } else {
-                    assertionFailure()
-                }
+        var start = fromIndex
+        while entries.count < limit {
+            let remaining = limit - entries.count
+            let indices: [(PeerId, Int32, Int32)]
+            if let peer {
+                indices = self.mergedIndexTable.getTagLocalIndices(tag: tag, peerId: peer, fromMergedIndex: start, limit: remaining)
             } else {
-                self.mergedIndexTable.remove(tag: tag, mergedIndices: [mergedIndex])
-                assertionFailure()
+                indices = self.mergedIndexTable.getTagLocalIndices(tag: tag, fromMergedIndex: start, limit: remaining)
             }
+            for (peerId, local, merged) in indices {
+                guard let value = self.valueBox.get(self.table, key: self.key(peerId: peerId, tag: tag, index: local)) else {
+                    self.mergedIndexTable.remove(tag: tag, mergedIndices: [merged])
+                    continue
+                }
+                if let entry = parseMergedEntry(peerId: peerId, tag: tag, tagLocalIndex: local, value), entry.mergedIndex == merged {
+                    entries.append(entry)
+                }
+            }
+            guard indices.count == remaining, let last = indices.last?.2, last >= start, last < Int32.max else { break }
+            start = last + 1
         }
         return entries
     }
-    
+
     func enumerateEntries(peerId: PeerId, tag: PeerOperationLogTag, _ f: (PeerOperationLogEntry) -> Bool) {
         self.valueBox.range(self.table, start: self.key(peerId: peerId, tag: tag, index: 0).predecessor, end: self.key(peerId: peerId, tag: tag, index: Int32.max).successor, values: { key, value in
             if let entry = parseEntry(peerId: peerId, tag: tag, tagLocalIndex: key.getInt32(9), value) {
