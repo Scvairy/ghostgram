@@ -19,6 +19,9 @@ objc_library(
         "PublicHeaders",
     ],
     copts = [
+        # GHOST: optimized in debug builds too. Every frame of every custom emoji is decoded here, and the NEON
+        # intrinsics are about 24x as slow at -O0: a full reaction grid can't keep up and plays in slow motion.
+        "-O2",
     ],
     sdk_frameworks = [
         "Foundation",
