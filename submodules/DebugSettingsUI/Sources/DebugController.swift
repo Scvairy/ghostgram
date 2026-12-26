@@ -1210,11 +1210,11 @@ private enum DebugControllerEntry: Comparable {
             return 111
         case .sendProfileLogs:
             return 112
-        case .ggNewMessages: // GHOST: ids past Telegram's, in a section of their own
+        case .ggNotificationTestEmoji: // GHOST: ids past Telegram's, in a section of their own
             return 1000
-        case .ggNewMessagesInfo: // GHOST
+        case .ggNewMessages: // GHOST
             return 1001
-        case .ggNotificationTestEmoji: // GHOST
+        case .ggNewMessagesInfo: // GHOST: a form section's footer is its last element (formSectionRuns traps otherwise)
             return 1002
         }
     }
@@ -3071,9 +3071,9 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
 
     if isMainApp {
         // GHOST: «Новые сообщения (GG)», appended here because its section sorts right before EXPERIMENTS
+        entries.append(.ggNotificationTestEmoji(GGExtrasSettings.notificationTestEmoji.value)) // GHOST
         entries.append(.ggNewMessages(experimentalSettings.ggNewMessages && experimentalSettings.coreListChatBackend))
         entries.append(.ggNewMessagesInfo)
-        entries.append(.ggNotificationTestEmoji(GGExtrasSettings.notificationTestEmoji.value)) // GHOST
     }
     entries.append(.experimentsHeader(presentationData.theme))
     if isMainApp {
