@@ -101,6 +101,8 @@ func bufferedFetch(_ signal: Signal<EngineMediaResource.Fetch.Result, EngineMedi
     }
 }
 
+public typealias EngineResourceDataRangeMode = ResourceDataRangeMode
+
 public final class EngineMediaResource: Equatable {
     public enum CacheTimeout {
         case `default`
@@ -542,7 +544,11 @@ public extension TelegramEngine {
         }
 
         public func rangeData(resource: EngineMediaResource, size: Int64, range: Range<Int64>) -> Signal<(Data, Bool), NoError> {
-            return self.account.postbox.mediaBox.resourceData(resource._asResource(), size: size, in: range)
+            return self.rangeData(resource: resource, size: size, range: range, mode: .complete)
+        }
+
+        public func rangeData(resource: EngineMediaResource, size: Int64, range: Range<Int64>, mode: EngineResourceDataRangeMode = .complete, notifyAboutIncomplete: Bool = false, attemptSynchronously: Bool = false) -> Signal<(Data, Bool), NoError> {
+            return self.account.postbox.mediaBox.resourceData(resource._asResource(), size: size, in: range, mode: mode, notifyAboutIncomplete: notifyAboutIncomplete, attemptSynchronously: attemptSynchronously)
         }
 
         public func cachedRepresentation(resource: EngineMediaResource, representation: EngineMediaResourceRepresentation, pathExtension: String? = nil, complete: Bool, fetch: Bool = true, attemptSynchronously: Bool = false) -> Signal<EngineMediaResource.ResourceData, NoError> {
@@ -632,6 +638,79 @@ public extension TelegramEngine {
 
         public func moveResourceData(from: EngineMediaResource.Id, to: EngineMediaResource.Id, synchronous: Bool = false) {
             self.account.postbox.mediaBox.moveResourceData(from: MediaResourceId(from.stringRepresentation), to: MediaResourceId(to.stringRepresentation), synchronous: synchronous)
+        }
+
+        public func standaloneUploadedImage(peerId: EnginePeer.Id, text: String, source: MultipartUploadSource, thumbnailData: Data? = nil, dimensions: PixelDimensions) -> Signal<StandaloneUploadMediaEvent, StandaloneUploadMediaError> {
+            return TelegramCore.standaloneUploadedImage(postbox: self.account.postbox, network: self.account.network, peerId: peerId, text: text, source: source, thumbnailData: thumbnailData, dimensions: dimensions)
+        }
+
+        public func standaloneUploadedFile(peerId: EnginePeer.Id, text: String, source: MultipartUploadSource, thumbnailData: Data? = nil, mimeType: String, attributes: [TelegramMediaFileAttribute], hintFileIsLarge: Bool) -> Signal<StandaloneUploadMediaEvent, StandaloneUploadMediaError> {
+            return TelegramCore.standaloneUploadedFile(postbox: self.account.postbox, network: self.account.network, peerId: peerId, text: text, source: source, thumbnailData: thumbnailData, mimeType: mimeType, attributes: attributes, hintFileIsLarge: hintFileIsLarge)
+        }
+
+        public func updateAccountSpecificCacheStorageSettingsInteractively(_ f: @escaping (AccountSpecificCacheStorageSettings) -> AccountSpecificCacheStorageSettings) -> Signal<Void, NoError> {
+            return TelegramCore.updateAccountSpecificCacheStorageSettingsInteractively(postbox: self.account.postbox, f)
+        }
+
+        public func removeExpiredMedia() -> Signal<Never, NoError> {
+            return removeExpiredMediaPage(postbox: self.account.postbox, after: nil)
+        }
+
+        public var didRemoveResources: Signal<Void, NoError> {
+            return self.account.postbox.mediaBox.didRemoveResources
+        }
+
+        public func addRecentDownloadItem(_ item: RecentDownloadItem) -> Signal<Never, NoError> {
+            return TelegramCore.addRecentDownloadItem(postbox: self.account.postbox, item: item)
+        }
+
+        public func recentDownloadItems() -> Signal<[RenderedRecentDownloadItem], NoError> {
+            return TelegramCore.recentDownloadItems(postbox: self.account.postbox)
+        }
+
+        public func markAllRecentDownloadItemsAsSeen() -> Signal<Never, NoError> {
+            return TelegramCore.markAllRecentDownloadItemsAsSeen(postbox: self.account.postbox)
+        }
+
+        public func clearRecentDownloadList() -> Signal<Never, NoError> {
+            return TelegramCore.clearRecentDownloadList(postbox: self.account.postbox)
+        }
+
+        public func trackResourceStorage(_ id: EngineMediaResource.Id) {
+            self.account.postbox.mediaBox.trackResourceStorage(MediaResourceId(id.stringRepresentation))
+        }
+
+        public func resumeResourceStorage(_ id: EngineMediaResource.Id) {
+            self.account.postbox.mediaBox.resumeResourceStorage(MediaResourceId(id.stringRepresentation))
+        }
+
+        public func purgeResourceStorage(_ ids: [EngineMediaResource.Id], scanDirectories: Bool = false, completion: @escaping () -> Void = {}) {
+            self.account.postbox.mediaBox.purgeResourceStorage(ids.map { MediaResourceId($0.stringRepresentation) }, scanDirectories: scanDirectories, completion: completion)
+        }
+
+        public func keepResource(id: EngineMediaResource.Id) -> Signal<Never, NoError> {
+            return self.account.postbox.mediaBox.keepResource(id: MediaResourceId(id.stringRepresentation))
+        }
+
+        public func releaseMemory(includingDatabase: Bool) {
+            if includingDatabase {
+                self.account.postbox.releaseMemory()
+            } else {
+                self.account.postbox.mediaBox.storageBox.releaseMemory()
+                self.account.postbox.mediaBox.cacheStorageBox.releaseMemory()
+            }
+        }
+
+        public func clearCaches() {
+            self.account.postbox.clearCaches()
+        }
+
+        public func setMaxStoreTimes(general: Int32, shortLived: Int32, gigabytesLimit: Int32) {
+            self.account.postbox.mediaBox.setMaxStoreTimes(general: general, shortLived: shortLived, gigabytesLimit: gigabytesLimit)
+        }
+
+        public func copyResourceData(id: EngineMediaResource.Id, fromTempPath: String, synchronous: Bool) -> Bool {
+            return self.account.postbox.mediaBox.copyResourceData(MediaResourceId(id.stringRepresentation), fromTempPath: fromTempPath, synchronous: synchronous)
         }
 
         public func copyResourceData(id: EngineMediaResource.Id, fromTempPath: String) {

@@ -4,6 +4,13 @@ import SwiftSignalKit
 import Postbox
 internal import TelegramApi
 
+public enum EngineMessageRemovalRefusal: Equatable {
+    case deleteMessages(ids: [EngineMessage.Id])
+    case clearHistory(peerId: EnginePeer.Id, topMessageId: EngineMessage.Id?, minTimestamp: Int32?, maxTimestamp: Int32?)
+    case leaveGroup(peerId: EnginePeer.Id, topMessageId: EngineMessage.Id?)
+    case deleteGroup(peerId: EnginePeer.Id, topMessageId: EngineMessage.Id?)
+}
+
 public enum EngineOutgoingMessageContent {
     case text(String, [MessageTextEntity])
     case file(FileMediaReference)
@@ -237,7 +244,12 @@ public extension TelegramEngine {
         }
 
         public func clearCloudDraftsInteractively() -> Signal<Void, NoError> {
-        	return _internal_clearCloudDraftsInteractively(postbox: self.account.postbox, network: self.account.network, accountPeerId: self.account.peerId)
+            return _internal_clearCloudDraftsInteractively(postbox: self.account.postbox, network: self.account.network, accountPeerId: self.account.peerId, retryFetch: true)
+            |> mapToSignal { _ -> Signal<Void, NoError> in .complete() }
+        }
+
+        public func clearCloudDraftsInteractivelyWithResult() -> Signal<Bool, NoError> {
+            return _internal_clearCloudDraftsInteractively(postbox: self.account.postbox, network: self.account.network, accountPeerId: self.account.peerId, retryFetch: false)
         }
 
         public func stopIncomingTypingDraft(peerId: EnginePeer.Id, threadId: Int64?) -> Signal<Never, NoError> {
@@ -352,6 +364,10 @@ public extension TelegramEngine {
 
         public func clearCallHistory(forEveryone: Bool) -> Signal<Never, ClearCallHistoryError> {
             return _internal_clearCallHistory(account: self.account, forEveryone: forEveryone)
+        }
+
+        public func messageRemovalRefusals() -> Signal<EngineMessageRemovalRefusal, NoError> {
+            return self.account.stateManager.messagesRemovedContext.refusals.signal()
         }
 
         public func deleteMessagesInteractively(messageIds: [MessageId], type: InteractiveMessagesDeletionType, deleteAllInGroup: Bool = false) -> Signal<Void, NoError> {
@@ -1246,6 +1262,10 @@ public extension TelegramEngine {
             }
         }
         
+        public func chatListPeerIds(groupId: EngineChatList.Group) -> Signal<[EnginePeer.Id], NoError> {
+            return self.account.postbox.transaction { $0.chatListGetAllPeerIds(groupId: groupId._asGroup()) }
+        }
+
         public func unreadChatListPeerIds(groupId: EngineChatList.Group, filterPredicate: ChatListFilterPredicate?) -> Signal<[EnginePeer.Id], NoError> {
             return self.account.postbox.transaction { transaction -> [EnginePeer.Id] in
                 return transaction.getUnreadChatListPeerIds(groupId: groupId._asGroup(), filterPredicate: filterPredicate, additionalFilter: nil, stopOnFirstMatch: false)
