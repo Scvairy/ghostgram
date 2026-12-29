@@ -16,6 +16,14 @@ public enum DeletedMessageId: Hashable {
 }
 
 final class MessagesRemovedContext {
+    let refusals = ValuePipe<EngineMessageRemovalRefusal>()
+
+    func reportRefusal(_ refusal: EngineMessageRemovalRefusal, error: MTRpcError) {
+        if historyFillRequestErrorIsDefinite(error) && error.errorDescription?.hasPrefix("TL_") != true {
+            self.refusals.putNext(refusal)
+        }
+    }
+
     private var messagesRemovedInteractively = Set<DeletedMessageId>()
     private var messagesRemovedRemotely = Set<DeletedMessageId>()
     private var messagesRemovedInteractivelyLock = NSLock()
@@ -208,6 +216,7 @@ public final class AccountStateManager {
         /// a channel the machine excludes drops its own. In memory only: a kill before that commit loses the
         /// notification.
         let deferredCarriedTopNotifications = Atomic<[PeerId: MessageId]>(value: [:])
+        let pushedChannelPeers = Atomic<[PeerId: Peer]>(value: [:])
 
         /// The getDifference chain being logged (DifferenceChainLog.swift); nil between poll cycles.
         var differenceChainLog: DifferenceChainLog?
@@ -2327,13 +2336,20 @@ public func messagesForNotification(transaction: Transaction, id: MessageId, alw
 func resetRecordedChannelsInline(accountPeerId: PeerId, postbox: Postbox, network: Network, replayer: FinalStateReplayer, channels: [(peer: Peer, pts: Int32?)]) -> Signal<Bool, NoError> {
     let peers = channels.map { $0.peer }
     let peerIds = Set(peers.map { $0.id })
-    return postbox.transaction { transaction -> AccountMutableState in
+    return postbox.transaction { transaction -> AccountMutableState? in
         return initialStateWithPeerIds(transaction, peerIds: peerIds, activeChannelIds: Set(), referencedReplyMessageIds: ReferencedReplyMessageIds(), referencedGeneralMessageIds: Set(), peerIdsRequiringLocalChatState: Set(), locallyGeneratedMessageTimestamps: [:], storedStories: [:])
     }
-    |> mapToSignal { state -> Signal<AccountMutableState, NoError> in
+    |> mapToSignal { state -> Signal<AccountMutableState?, NoError> in
+        guard let state = state else {
+            return .single(nil)
+        }
         return resetChannels(accountPeerId: accountPeerId, postbox: postbox, network: network, peers: peers, state: state)
+        |> map(Optional.init)
     }
     |> mapToSignal { state -> Signal<Bool, NoError> in
+        guard let state = state else {
+            return .single(false)
+        }
         return postbox.transaction { transaction -> Bool in
             let replayed = replayer.applyReplay(AccountFinalState(state: state, shouldPoll: false, incomplete: false, discard: false), policy: .verified, removePossiblyDeliveredMessagesUniqueIds: [:], transaction: transaction)
             if replayed != nil, let accountState = transaction.getState() as? AuthorizedAccountState {

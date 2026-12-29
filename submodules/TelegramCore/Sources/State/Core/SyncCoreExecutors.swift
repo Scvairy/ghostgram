@@ -141,7 +141,7 @@ extension AccountStateManager.Impl {
     /// page is held by the batch's token (`SyncCoreHost.firstLaunchPages`) for its commit, and the core gets the state.
     /// A page that may have been computed before the state (`.repeatNeeded`), getState's error and the root page's are a
     /// transient failure: the core sends the whole batch again after its backoff. The archive's error is an empty
-    /// archive page (an account without an archive).
+    /// archive page (an account without an archive); after a server error it is asked for apart (`LeftOutArchive`).
     private func syncCoreSendFirstLaunchBatch(_ host: any SyncCoreHosting, token: SyncCoreToken, rootLimit: UInt64, archiveLimit: UInt64) {
         let queue = self.queue
         let network = self.network
@@ -182,6 +182,7 @@ extension AccountStateManager.Impl {
                         return
                     }
                     var archiveDialogs: Api.messages.Dialogs?
+                    var archiveWasLeftOut = false
                     switch archive {
                     case let .dialogs(dialogs):
                         if case .dialogsNotModified = dialogs {
@@ -192,8 +193,10 @@ extension AccountStateManager.Impl {
                     case let .error(error):
                         Logger.shared.log("State", "SyncCoreHost: the first launch's archive page answered \(error.errorCode) \(error.errorDescription ?? ""); an empty archive page")
                         archiveDialogs = nil
+                        archiveWasLeftOut = isServerError(error)
                     }
-                    let chats = fetchedFirstLaunchPage(root: rootDialogs, archive: archiveDialogs, accountPeerId: accountPeerId)
+                    var chats = fetchedFirstLaunchPage(root: rootDialogs, archive: archiveDialogs, accountPeerId: accountPeerId)
+                    chats.archiveWasLeftOut = archiveWasLeftOut
                     // The folders' error is no folders: the folders' sync asks for them later.
                     let firstLaunchFolders = folders.map(FirstLaunchFolders.init)
                     let answer = syncCoreFirstPageAnswer(state)
@@ -242,13 +245,8 @@ extension AccountStateManager.Impl {
         let queue = self.queue
         let replayer = self.replayer
 
-        var groups: [UpdateGroup] = []
-        for source in plan.sources {
-            if let box = source as? SyncCoreGroupsBox {
-                groups.append(contentsOf: box.groups)
-            }
-        }
-        let pushedGroups = groups
+        let pushedGroups = plan.sources.compactMap { $0 as? SyncCoreGroupsBox }.flatMap(\.groups)
+        let pushedPeers = self.pushedChannelPeers
         let guardState: AuthorizedAccountState.State?
         switch plan.`guard` {
         case let .state(s):
@@ -288,6 +286,9 @@ extension AccountStateManager.Impl {
         }
         let signal = initialStateWithUpdateGroups(postbox: postbox, groups: accountGroups)
         |> mapToSignal { [weak self] snapshot -> Signal<SyncCoreCommitResult, NoError> in
+            guard let snapshot = snapshot else {
+                return .single(.rejected(found: nil))
+            }
             if let guardState = guardState, snapshot.state != guardState {
                 Logger.shared.log("State", "SyncCoreHost: batch planned on \(guardState), stored \(snapshot.state)")
                 return .single(.rejected(found: SyncCoreAccountState(snapshot.state)))
@@ -313,6 +314,7 @@ extension AccountStateManager.Impl {
                 }
                 let removePossiblyDeliveredMessagesUniqueIds = self?.removePossiblyDeliveredMessagesUniqueIds ?? Dictionary()
                 return postbox.transaction { transaction -> SyncCoreCommitResult in
+                    defer { syncCoreForgetStoredPushedChannelPeers(pushedPeers, transaction: transaction) }
                     if finalState.discard {
                         return .discarded
                     }
@@ -388,6 +390,9 @@ extension AccountStateManager.Impl {
 
         let signal = initialStateWithDifference(postbox: postbox, difference: difference)
         |> mapToSignal { [weak self] snapshot -> Signal<SyncCoreCommitResult, NoError> in
+            guard let snapshot = snapshot else {
+                return .single(.rejected(found: nil))
+            }
             if snapshot.initialState.state != requestedFrom {
                 Logger.shared.log("State", "pollDifference initial state \(requestedFrom) != current state \(snapshot.initialState.state)")
                 return .single(.rejected(found: SyncCoreAccountState(snapshot.initialState.state)))

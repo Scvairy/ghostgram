@@ -215,6 +215,15 @@ public extension TelegramEngine {
         }
 
         public func addressNameAvailability(domain: AddressNameDomain, name: String) -> Signal<AddressNameAvailability, NoError> {
+            return self.addressNameAvailabilityResult(domain: domain, name: name)
+            |> map { availability in
+                if let availability = availability { return availability }
+                if case .theme = domain { return .available }
+                return .invalid
+            }
+        }
+
+        public func addressNameAvailabilityResult(domain: AddressNameDomain, name: String) -> Signal<AddressNameAvailability?, NoError> {
             return _internal_addressNameAvailability(account: self.account, domain: domain, name: name)
         }
 
@@ -389,6 +398,19 @@ public extension TelegramEngine {
 
         public func communityParticipantJoinedChats(communityId: PeerId, participantId: PeerId) -> Signal<CommunityParticipantJoinedChats, NoError> {
             return _internal_communityParticipantJoinedChats(account: self.account, communityId: communityId, participantId: participantId)
+        }
+
+        public func associatedPeerIds(peerIds: Set<EnginePeer.Id>) -> Signal<[EnginePeer.Id: Set<EnginePeer.Id>], NoError> {
+            let key = PostboxViewKey.associatedPeerIds(peerIds: peerIds)
+            return self.account.postbox.combinedView(keys: [key])
+            |> map { view -> [EnginePeer.Id: Set<EnginePeer.Id>] in
+                guard let associations = view.views[key] as? AssociatedPeerIdsView else { return [:] }
+                return associations.associatedPeerIds.compactMapValues { ids in
+                    let chats = ids.filter { $0.namespace == Namespaces.Peer.SecretChat }
+                    return chats.isEmpty ? nil : chats
+                }
+            }
+            |> distinctUntilChanged
         }
 
         public func createSecretChat(peerId: PeerId) -> Signal<PeerId, CreateSecretChatError> {
@@ -822,6 +844,13 @@ public extension TelegramEngine {
 
         public func updateRecentPeersEnabled(enabled: Bool) -> Signal<Void, NoError> {
             return _internal_updateRecentPeersEnabled(postbox: self.account.postbox, network: self.account.network, enabled: enabled)
+            |> filter { $0 != nil }
+            |> map { _ in () }
+        }
+
+        public func updateRecentPeersEnabledWithResult(enabled: Bool) -> Signal<Bool, NoError> {
+            return _internal_updateRecentPeersEnabled(postbox: self.account.postbox, network: self.account.network, enabled: enabled)
+            |> map { $0 ?? true }
         }
 
         public func addRecentlyUsedInlineBot(peerId: PeerId) -> Signal<Void, NoError> {
@@ -968,6 +997,10 @@ public extension TelegramEngine {
 
         public func fetchAndUpdateCachedPeerData(peerId: PeerId, sourceMessageId: EngineMessage.Id? = nil) -> Signal<Bool, NoError> {
             return _internal_fetchAndUpdateCachedPeerData(accountPeerId: self.account.peerId, peerId: peerId, sourceMessageId: sourceMessageId, network: self.account.network, postbox: self.account.postbox)
+        }
+
+        public func fetchAndUpdateCachedPeerDataWithResult(peerId: EnginePeer.Id, sourceMessageId: EngineMessage.Id? = nil) -> Signal<EnginePeerDataRefreshResult, NoError> {
+            return _internal_fetchAndUpdateCachedPeerDataWithResult(accountPeerId: self.account.peerId, peerId: peerId, sourceMessageId: sourceMessageId, network: self.account.network, postbox: self.account.postbox, preserveChannelOnFailure: true)
         }
 
         public func toggleItemPinned(location: TogglePeerChatPinnedLocation, itemId: PinnedItemId) -> Signal<TogglePeerChatPinnedResult, NoError> {
@@ -1461,6 +1494,38 @@ public extension TelegramEngine {
             |> ignoreValues
         }
         
+        public func resetAllPeerNotificationSettings(to settings: EnginePeer.NotificationSettings) -> Signal<Never, NoError> {
+            let value = settings._asNotificationSettings()
+            return self.account.postbox.transaction { transaction in
+                transaction.updateCurrentPeerNotificationSettings((transaction.getAllPeerNotificationSettings() ?? [:]).mapValues { _ in value })
+                transaction.resetAllPeerNotificationSettings(value)
+            }
+            |> then(resetPeerNotificationSettings(network: self.account.network))
+            |> ignoreValues
+        }
+
+        public func returnFromArchive(peerId: EnginePeer.Id, threadId: Int64? = nil) -> Signal<Never, NoError> {
+            let status = self.account.postbox.transaction { transaction in
+                transaction.updatePeerCachedData(peerIds: [peerId]) { _, data in
+                    switch data {
+                    case let user as CachedUserData:
+                        return user.withUpdatedPeerStatusSettings(unarchivedStatus(user.peerStatusSettings, keepDetails: true))
+                    case let channel as CachedChannelData:
+                        return channel.withUpdatedPeerStatusSettings(unarchivedStatus(channel.peerStatusSettings, keepDetails: false))
+                    case let group as CachedGroupData:
+                        return group.withUpdatedPeerStatusSettings(unarchivedStatus(group.peerStatusSettings, keepDetails: false))
+                    default:
+                        return data
+                    }
+                }
+            }
+            return combineLatest([
+                self.updatePeersGroupIdInteractively(peerIds: [peerId], groupId: .root),
+                self.updatePeerMuteSetting(peerId: peerId, threadId: threadId, muteInterval: nil) |> ignoreValues,
+                status |> ignoreValues
+            ]) |> ignoreValues
+        }
+
         public func resetAllPeerNotificationSettings() -> Signal<Never, NoError> {
             return self.account.postbox.transaction { transaction -> Void in
                 transaction.resetAllPeerNotificationSettings(TelegramPeerNotificationSettings.defaultSettings)
@@ -1996,6 +2061,12 @@ public extension TelegramEngine {
             return _internal_getPossibleStarRefBotTargets(account: self.account)
         }
     }
+}
+
+func unarchivedStatus(_ status: PeerStatusSettings?, keepDetails: Bool) -> PeerStatusSettings {
+    var result = keepDetails ? status ?? PeerStatusSettings() : PeerStatusSettings(flags: status?.flags ?? [], managingBot: nil)
+    result.flags.subtract([.autoArchived, .canBlock, .canReport])
+    return result
 }
 
 public func _internal_decodeStoredChatInterfaceState(state: StoredPeerChatInterfaceState) -> OpaqueChatInterfaceState? {

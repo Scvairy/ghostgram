@@ -1,0 +1,9 @@
+id,status,owner,evidence
+PIN,claimed,coordinator,Reference checkout and inventory
+PIN,done,coordinator,README.md and files.csv verified at 6493349cc16897e8e7dbd1287448898c7cd6be46
+FORMAT,claimed,coordinator,Shared JSONL schema and comparator
+FORMAT,done,coordinator,../README.md and ../test_runner.py
+BUILD,claimed,build,Four simulator environments from TelegramCore/BUILD
+REPLAY,claimed,coordinator,Shared reference probes and Rust contracts
+REPLAY,done,coordinator,RESULTS.md and ../tests/corpus.rs
+BUILD,done,build,RESULTS.md and matrix.csv cover the four reference environments

@@ -1,6 +1,7 @@
 import SwiftSignalKit
 import Postbox
 
+public typealias EngineStoredStoryEntry = StoryItemsTableEntry
 public typealias EngineExportedPeerInvitation = ExportedInvitation
 public typealias EngineSecretChatKeyFingerprint = SecretChatKeyFingerprint
 
@@ -293,6 +294,42 @@ public extension TelegramEngine.EngineData.Item {
                     return nil
                 }
                 return EnginePeer.Presence(presence)
+            }
+        }
+
+        public struct StoredNotificationSettings: TelegramEngineDataItem, TelegramEngineMapKeyDataItem, PostboxViewDataItem {
+            public typealias Result = EnginePeer.NotificationSettings?
+            public let mapKey: EnginePeer.Id
+
+            public init(id: EnginePeer.Id) {
+                self.mapKey = id
+            }
+
+            var key: PostboxViewKey {
+                return .peerNotificationSettings(peerIds: [self.mapKey])
+            }
+
+            func extract(view: PostboxView) -> Result {
+                guard let view = view as? PeerNotificationSettingsView else { preconditionFailure() }
+                return (view.notificationSettings[self.mapKey] as? TelegramPeerNotificationSettings).map(EnginePeer.NotificationSettings.init)
+            }
+        }
+
+        public struct ChatInterfaceState: TelegramEngineDataItem, TelegramEngineMapKeyDataItem, PostboxViewDataItem {
+            public typealias Result = OpaqueChatInterfaceState?
+            public let mapKey: EnginePeer.Id
+
+            public init(id: EnginePeer.Id) {
+                self.mapKey = id
+            }
+
+            var key: PostboxViewKey {
+                return .chatInterfaceState(peerId: self.mapKey)
+            }
+
+            func extract(view: PostboxView) -> Result {
+                guard let view = view as? ChatInterfaceStateView else { preconditionFailure() }
+                return view.value.flatMap { _internal_decodeStoredChatInterfaceState(state: $0) }
             }
         }
 
@@ -1953,6 +1990,67 @@ public extension TelegramEngine.EngineData.Item {
             }
         }
         
+        public struct StoredStory: TelegramEngineDataItem, TelegramEngineMapKeyDataItem, PostboxViewDataItem {
+            public typealias Result = Stories.StoredItem?
+            public let mapKey: EngineStoryId
+
+            public init(id: EngineStoryId) {
+                self.mapKey = id
+            }
+
+            var key: PostboxViewKey { .story(id: self.mapKey) }
+
+            func extract(view: PostboxView) -> Result {
+                guard let view = view as? StoryView else { preconditionFailure() }
+                return view.item?.get(Stories.StoredItem.self)
+            }
+        }
+
+        public struct StoryItems: TelegramEngineDataItem, TelegramEngineMapKeyDataItem, PostboxViewDataItem {
+            public typealias Result = [EngineStoredStoryEntry]
+            public let mapKey: EnginePeer.Id
+
+            public init(id: EnginePeer.Id) {
+                self.mapKey = id
+            }
+
+            var key: PostboxViewKey { .storyItems(peerId: self.mapKey) }
+
+            func extract(view: PostboxView) -> Result {
+                guard let view = view as? StoryItemsView else { preconditionFailure() }
+                return view.items
+            }
+        }
+
+        public struct StoryState: TelegramEngineDataItem, TelegramEngineMapKeyDataItem, PostboxViewDataItem {
+            public typealias Result = Stories.PeerState?
+            public let mapKey: EnginePeer.Id
+
+            public init(id: EnginePeer.Id) {
+                self.mapKey = id
+            }
+
+            var key: PostboxViewKey { .storiesState(key: .peer(self.mapKey)) }
+
+            func extract(view: PostboxView) -> Result {
+                guard let view = view as? StoryStatesView else { preconditionFailure() }
+                return view.value?.get(Stories.PeerState.self)
+            }
+        }
+
+        public struct LocalStoryState: TelegramEngineDataItem, PostboxViewDataItem {
+            public typealias Result = Stories.LocalState?
+
+            public init() {}
+
+            var key: PostboxViewKey { .storiesState(key: .local) }
+
+            func extract(view: PostboxView) -> Result {
+                guard let view = view as? StoryStatesView else { preconditionFailure() }
+                return view.value?.get(Stories.LocalState.self)
+            }
+        }
+
         public struct StoryStats: TelegramEngineDataItem, TelegramEngineMapKeyDataItem, PostboxViewDataItem {
             public typealias Result = PeerStoryStats?
 

@@ -52,6 +52,8 @@ public final class SeedConfiguration {
     /// An update of a stored message: the stored attributes and text, the update's attributes to merge into, and its text
     /// (what the update keeps of the stored attributes may depend on whether the text changed).
     public let mergeMessageAttributes: (_ previous: [MessageAttribute], _ previousText: String, _ updated: inout [MessageAttribute], _ updatedText: String) -> Void
+    // GHOST: an update of a stored message that takes its media away: the attributes and media to store instead, or nil.
+    public let keptMessageMedia: (_ previous: () -> [MessageAttribute], _ previousMedia: () -> [Media], _ updated: [MessageAttribute], _ updatedMedia: [Media]) -> ([MessageAttribute], [Media])?
     public let decodeMessageThreadInfo: (CodableEntry) -> Message.AssociatedThreadInfo?
     public let decodeAutoremoveTimeout: (CachedPeerData) -> Int32?
     public let decodeDisplayPeerAsRegularChat: (CachedPeerData) -> Bool
@@ -125,7 +127,8 @@ public final class SeedConfiguration {
         messageCounterKeptOutVersion: @escaping (MessageCounterKind, [MessageAttribute], [Media]) -> ([MessageAttribute], [Media]) = { _, attributes, media in (attributes, media) },
         messageHistoryAnchoredNamespaces: [PeerId.Namespace: Set<MessageId.Namespace>] = [:],
         initialMessageHistoryAnchor: @escaping (Transaction, PeerId, MessageId.Namespace) -> MessageHistoryAnchor = { _, _, _ in .none },
-        storedMessageHistoryAnchor: @escaping (Transaction, PeerId, MessageId.Namespace, MessageHistoryAnchor) -> MessageHistoryAnchor = { _, _, _, anchor in anchor }
+        storedMessageHistoryAnchor: @escaping (Transaction, PeerId, MessageId.Namespace, MessageHistoryAnchor) -> MessageHistoryAnchor = { _, _, _, anchor in anchor },
+        keptMessageMedia: @escaping (_ previous: () -> [MessageAttribute], _ previousMedia: () -> [Media], _ updated: [MessageAttribute], _ updatedMedia: [Media]) -> ([MessageAttribute], [Media])? = { _, _, _, _ in nil }
     ) {
         self.globalMessageIdsPeerIdNamespaces = globalMessageIdsPeerIdNamespaces
         self.initializeChatListWithHole = initializeChatListWithHole
@@ -144,6 +147,7 @@ public final class SeedConfiguration {
         self.getGlobalNotificationSettings = getGlobalNotificationSettings
         self.defaultGlobalNotificationSettings = defaultGlobalNotificationSettings
         self.mergeMessageAttributes = mergeMessageAttributes
+        self.keptMessageMedia = keptMessageMedia
         self.decodeMessageThreadInfo = decodeMessageThreadInfo
         self.decodeAutoremoveTimeout = decodeAutoremoveTimeout
         self.decodeDisplayPeerAsRegularChat = decodeDisplayPeerAsRegularChat
