@@ -1810,8 +1810,22 @@ final class MessageHistoryTable: Table {
         })
     }
     
+    /// GHOST: `message` with the stored media a feature keeps from the update (`SeedConfiguration.keptMessageMedia`).
+    private func versionWithKeptMedia(_ message: InternalStoreMessage, previous: IntermediateMessage) -> InternalStoreMessage {
+        if message.media.isEmpty {
+            return message
+        }
+        guard let (attributes, media) = self.seedConfiguration.keptMessageMedia({ MessageHistoryTable.renderMessageAttributes(previous) }, {
+            self.renderMessageMedia(referencedMedia: previous.referencedMedia, embeddedMediaData: previous.embeddedMediaData)
+        }, message.attributes, message.media) else {
+            return message
+        }
+        return message.withUpdatedAttributesAndMedia(attributes: attributes, media: media)
+    }
+    
     private func justUpdate(_ index: MessageIndex, message: InternalStoreMessage, keepLocalTags: Bool, sharedKey: ValueBoxKey, sharedBuffer: WriteBuffer, sharedEncoder: PostboxEncoder, unsentMessageOperations: inout [IntermediateMessageHistoryUnsentOperation], updatedMessageTagSummaries: inout [MessageHistoryTagsSummaryKey: MessageHistoryTagNamespaceSummary], invalidateMessageTagSummaries: inout [InvalidatedMessageHistoryTagsSummaryEntryOperation], updatedGroupInfos: inout [MessageId: MessageGroupInfo], localTagsOperations: inout [IntermediateMessageHistoryLocalTagsOperation], timestampBasedMessageAttributesOperations: inout [TimestampBasedMessageAttributesOperation], updatedMedia: inout [MediaId: Media?], globalTagsOperations: inout [GlobalMessageHistoryTagsOperation]) -> (IntermediateMessage, MessageTags, Int64?)? {
         if let previousMessage = self.getMessage(index) {
+            let message = self.versionWithKeptMedia(message, previous: previousMessage) // GHOST: see SeedConfiguration.keptMessageMedia
             var mediaToUpdate: [Media] = []
             
             var previousEmbeddedMediaWithIds: [(MediaId, Media)] = []

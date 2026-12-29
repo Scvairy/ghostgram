@@ -104,6 +104,29 @@ public enum GGUpdateHooks {
     /// about again, and no hole is reopened over it.
     /// Arguments: the transaction, the account peer id (nil when unknown), the ids.
     public static let keptMessages = GGHookPoint<(Transaction, PeerId?, [MessageId]) -> Set<MessageId>>("updates.keptMessages")
+
+    /// Policy: true = media that opens once or for a limited time stays in its message when an update (opened on
+    /// another device, its timer, the server's new version) would leave only the "expired" notice.
+    public static let keepsOpenedMedia = GGHookPoint<() -> Bool>("updates.keepsOpenedMedia")
+}
+
+/// GHOST hook target: `telegramPostboxSeedConfiguration.keptMessageMedia`. The stored photo or file goes back in place of
+/// the notice, with its view timer not started: a started one would fire again at once.
+func ggKeptMessageMedia(previous: () -> [MessageAttribute], previousMedia: () -> [Media], updated: [MessageAttribute], updatedMedia: [Media]) -> ([MessageAttribute], [Media])? {
+    guard updatedMedia.contains(where: { $0 is TelegramMediaExpiredContent }), GGUpdateHooks.keepsOpenedMedia.handlers.contains(where: { $0() }) else {
+        return nil
+    }
+    let kept = previousMedia().filter { $0 is TelegramMediaImage || $0 is TelegramMediaFile }
+    if kept.isEmpty {
+        return nil
+    }
+    var attributes = updated.filter { !($0 is AutoclearTimeoutMessageAttribute) }
+    for attribute in previous() {
+        if let attribute = attribute as? AutoclearTimeoutMessageAttribute {
+            attributes.append(AutoclearTimeoutMessageAttribute(timeout: attribute.timeout, countdownBeginTime: nil))
+        }
+    }
+    return (attributes, updatedMedia.filter { !($0 is TelegramMediaExpiredContent) } + kept)
 }
 
 // MARK: - Call-site helpers (TelegramCore internal)

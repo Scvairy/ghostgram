@@ -344,6 +344,10 @@ public let telegramPostboxSeedConfiguration: SeedConfiguration = {
         },
         storedMessageHistoryAnchor: { transaction, peerId, _, anchor in
             return storedMessageHistoryAnchor(transaction: transaction, peerId: peerId, anchor: anchor)
+        },
+        // GHOST: features may keep media that opens once (GGUpdateHooks.keepsOpenedMedia)
+        keptMessageMedia: { previous, previousMedia, updated, updatedMedia in
+            return ggKeptMessageMedia(previous: previous, previousMedia: previousMedia, updated: updated, updatedMedia: updatedMedia)
         }
     )
 }()
