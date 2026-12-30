@@ -33,7 +33,9 @@ LIST_PATH = 'submodules/Postbox/ClaimCallers.txt'
 
 SCAN_ROOTS = PostboxImportCheck.SCAN_ROOTS
 
-EXEMPT_PREFIXES = ('submodules/Postbox/',)
+# GHOST: the Rust ports' comparison harnesses, which no app target builds (PostboxImportCheck.py).
+EXEMPT_PREFIXES = ('submodules/Postbox/', 'submodules/PostboxRust/', 'submodules/TelegramCoreRust/',
+                   'submodules/LeanSyncCoreRust/')
 
 _NOT_A_DECLARATION = r'(?<!func )(?<!func  )'
 

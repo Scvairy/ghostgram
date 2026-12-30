@@ -35,7 +35,10 @@ ACCESS_ALLOWLIST_PATH = 'submodules/Postbox/AllowedPostboxAccess.txt'
 
 SCAN_ROOTS = ('submodules', 'Telegram')
 
-EXEMPT_PREFIXES = ('submodules/Postbox/', 'submodules/TelegramCore/')
+# GHOST: the Rust ports of these modules came with the core that upstream Mac builds against. No app target builds
+# them: they hold comparison harnesses that use Postbox as the modules themselves do.
+EXEMPT_PREFIXES = ('submodules/Postbox/', 'submodules/TelegramCore/', 'submodules/PostboxRust/',
+                   'submodules/TelegramCoreRust/', 'submodules/LeanSyncCoreRust/')
 
 # Directory names the filesystem walk never enters. The walk is used when the tree has no git
 # metadata: the CI VM receives the source by rsync without .git (TartBuild.py).

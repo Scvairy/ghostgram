@@ -395,7 +395,8 @@ enum ChannelPollOutcome {
 func pollChannel(accountPeerId: PeerId, postbox: Postbox, network: Network, peer: Peer, state: AccountMutableState) -> Signal<ChannelPollOutcome, NoError> {
     if let inputChannel = apiInputChannel(peer) {
         let limit: Int32
-        #if DEBUG
+        // GHOST: 2 is for tests, which run on the simulator; on a phone it made a channel catch up two messages at a time.
+        #if DEBUG && !(os(iOS) && !targetEnvironment(simulator))
         limit = 2
         #else
         limit = 100

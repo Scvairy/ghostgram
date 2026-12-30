@@ -26,6 +26,7 @@
 .UpperHistoryBlock submodules/TelegramCore/Sources/State/Sync/SyncChannelRecovery.swift 2
 .UpperHistoryBlock submodules/TelegramCore/Sources/State/Sync/SyncResolve.swift 1
 .UpperHistoryBlock submodules/TelegramCore/Sources/State/Sync/UpdateInterpreter+Messages.swift 1
+.UpperHistoryBlock submodules/TelegramCore/Sources/TelegramEngine/Messages/EngineLocalMessage.swift 2
 .UpperHistoryBlock submodules/TelegramCore/Sources/TelegramEngine/Peers/ChatListFiltering.swift 1
 clearHistoryToTop submodules/TelegramCore/Sources/TelegramEngine/Messages/DeleteMessages.swift 1
 closeHistoryRange submodules/TelegramCore/Sources/State/Holes.swift 1

@@ -302,7 +302,8 @@ final class SyncCoreHost2: SyncCoreHosting {
         self.kind = kind
         let policy = SyncCorePolicy(gapWaitMillis: UInt64((gapWaitTimeout * 1000.0).rounded()), kind: kind)
         let channelLimit: UInt64
-        #if DEBUG
+        // GHOST: 2 is for tests, which run on the simulator; on a phone it made a channel catch up two messages at a time.
+        #if DEBUG && !(os(iOS) && !targetEnvironment(simulator))
         channelLimit = 2
         #else
         channelLimit = 100

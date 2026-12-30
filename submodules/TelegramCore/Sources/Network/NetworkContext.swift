@@ -350,9 +350,11 @@ open class MTDatacenterAuthAction: NSObject {
     public var replacesExistingKey = false
     public var probedPermanentKey: MTDatacenterAuthKey?
     public var bindError: MTRpcError?
-    private weak var owner: MTContext?
-    private var dc = 0
-    private var callback: ((MTDatacenterAuthAction, Bool) -> Void)?
+    // GHOST: final, or an optimized build does not link: the subclass in MTProtoRustEngine refers to their accessors,
+    // which the optimizer keeps inside this module.
+    private final weak var owner: MTContext?
+    private final var dc = 0
+    private final var callback: ((MTDatacenterAuthAction, Bool) -> Void)?
 
     public init(completion: @escaping (MTDatacenterAuthAction, Bool) -> Void) {
         callback = completion

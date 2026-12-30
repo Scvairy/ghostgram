@@ -40,7 +40,8 @@ public func chatListSelectionOptions(context: AccountContext, peerIds: Set<Engin
         }
     } else {
         return context.engine.data.subscribe(EngineDataList(
-            peerIds.map(TelegramEngine.EngineData.Item.Messages.PeerReadCounters.init)
+            // GHOST: a closure, since the core that Mac builds against gives this init a second parameter.
+            peerIds.map { TelegramEngine.EngineData.Item.Messages.PeerReadCounters(id: $0) }
         ))
         |> map { readCounters -> ChatListSelectionOptions in
             var hasUnread = false
