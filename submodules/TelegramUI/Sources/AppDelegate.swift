@@ -614,12 +614,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 CallSessionManagerImplementationVersion(version: version, supportsVideo: supportsVideo)
             },
             appData: self.regularDeviceToken.get() |> map { token in
-                let tokenEnvironment: String
-                #if DEBUG
-                tokenEnvironment = "sandbox"
-                #else
-                tokenEnvironment = "production"
-                #endif
+                // GHOST: the signature decides the push service, not DEBUG (GGPushEnvironment).
+                let tokenEnvironment: String = GGPushEnvironment.usesSandbox ? "sandbox" : "production"
                 
                 let data = buildConfig.bundleData(withAppToken: token, tokenType: "apns", tokenEnvironment: tokenEnvironment, signatureDict: signatureDict)
                 if let data = data, let _ = String(data: data, encoding: .utf8) {
