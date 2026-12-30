@@ -271,7 +271,10 @@ public class BoxedMessage: NSObject {
 
 public class Serialization: NSObject, MTSerialization {
     public func currentLayer() -> UInt {
-        return 240
+        // GHOST: the newest released layer, and `swift_scheme.tl` describes its types. The server keeps changing the types
+        // of a layer that is not released: layer 240's `storyItem` changed under an installed build, no difference that
+        // held a story could be read any more, and the app showed "Updating" for good.
+        return 239
     }
     
     public func parseMessage(_ data: Data!) -> Any! {

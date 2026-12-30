@@ -758,8 +758,7 @@ private extension StarsContext.State.Transaction {
             }
             
             let media = (extendedMedia ?? []).compactMap { item -> Media? in
-                guard case let .messageExtendedMedia(full) = item else { return nil }
-                return textMediaAndExpirationTimerFromApiMedia(full.media, PeerId(0)).media
+                return textMediaAndExpirationTimerFromApiMedia(item, PeerId(0)).media // GHOST: layer 239 sends the media itself
             }
                         
             self.init(flags: flags, id: id, count: CurrencyAmount(apiAmount: stars), date: date, peer: parsedPeer, title: title, description: description, photo: photo.flatMap(TelegramMediaWebFile.init), transactionDate: transactionDate, transactionUrl: transactionUrl, paidMessageId: paidMessageId, giveawayMessageId: giveawayMessageId, media: media, subscriptionPeriod: subscriptionPeriod, starGift: starGift.flatMap { StarGift(apiStarGift: $0) }, floodskipNumber: floodskipNumber, starrefCommissionPermille: starrefCommissionPermille, starrefPeerId: starrefPeer?.peerId, starrefAmount: starrefAmount.flatMap(StarsAmount.init(apiAmount:)), paidMessageCount: paidMessageCount, premiumGiftMonths: premiumGiftMonths, adsProceedsFromDate: adsProceedsFromDate, adsProceedsToDate: adsProceedsToDate)

@@ -2417,7 +2417,7 @@ private final class ProfileGiftsContextImpl {
                     flags |= (1 << 4)
                 }
             }
-            return network.request(Api.functions.payments.getSavedStarGifts(flags: flags, giftIds: nil, attributes: nil, peer: inputPeer, collectionId: collectionId, offset: initialNextOffset ?? "", limit: limit))
+            return network.request(Api.functions.payments.getSavedStarGifts(flags: flags, peer: inputPeer, collectionId: collectionId, offset: initialNextOffset ?? "", limit: limit))
             |> map(Optional.init)
             |> `catch` { _ -> Signal<Api.payments.SavedStarGifts?, NoError> in
                 return .single(nil)
