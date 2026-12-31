@@ -15,6 +15,9 @@ public enum GGSessionSettings {
     /// sent because the app hung (and was force quit) or crashed comes back at the next launch (GGRecordingRecovery).
     public static let recoverRecordings = GGSetting<Bool>("interface.session.recoverRecordings", default: true)
 
+    /// Pull a chat down by its title to minimize it to a tab, with the screens under it (GGChatTabs).
+    public static let chatTabs = GGSetting<Bool>("interface.chatTabs", default: true)
+
     public static let lifetimeOptions: [String] = ["1", "5", "10", "30", "60", "1440"]
 
     public static var lifetimeSeconds: Double {

@@ -7,6 +7,7 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 #   Core/                  → TelegramCore                (updates, presence, outgoing, network…)
 #   Theme/                 → TelegramPresentationData    (PresentationData transformer chain)
 #   Display/               → Display                     (font substitution)
+#   MinimizedContainer/    → MinimizedContainer          (the grid of chat tabs)
 #   ImageCompression/      → ImageCompression            (outgoing photo size / quality / pixels)
 #   NotificationService/   → NotificationServiceExtensionLib (launch + push content in the NSE)
 #   ShareExtension/        → ShareExtensionContext       (launch in the share extension)
@@ -35,6 +36,12 @@ filegroup(
 filegroup(
     name = "DisplayHookSources",
     srcs = glob(["Display/**/*.swift"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "MinimizedContainerHookSources",
+    srcs = glob(["MinimizedContainer/**/*.swift"]),
     visibility = ["//visibility:public"],
 )
 

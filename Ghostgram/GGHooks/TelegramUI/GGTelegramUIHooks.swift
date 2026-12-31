@@ -36,6 +36,7 @@ func ggApplicationDidLaunch(appGroupPath: String) {
     ggApplicationLaunched = true
     GGCore.bootstrap(GGCoreEnvironment(appGroupPath: appGroupPath, process: .app))
     ggRegisterHandoffChatObserver()
+    GGChatTabs.register()
     GGSessionRestore.register()
     GGRecordingRecovery.register()
     // Screens GGSettingsUI can not link itself (it sits below SettingsUI).

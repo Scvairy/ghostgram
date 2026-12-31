@@ -559,6 +559,12 @@ final class AuthorizedApplicationContext {
                                     return false
                                 }, expandAction: { expandData in
                                     if let strongSelf = self {
+                                        // GHOST: the chat itself rather than a floating copy of it (GGChatTabs)
+                                        if GGChatTabs.prepareToOpenFromNotification(window: strongSelf.mainWindow, root: strongSelf.rootController) {
+                                            strongSelf.notificationController.removeItemsWithGroupingKey(firstMessage.id.peerId)
+                                            strongSelf.context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: strongSelf.rootController, context: strongSelf.context, chatLocation: chatLocation))
+                                            return
+                                        }
                                         let chatController = ChatControllerImpl(context: strongSelf.context, chatLocation: chatLocation.asChatLocation, mode: .overlay(strongSelf.rootController))
                                         chatController.presentationArguments = ChatControllerOverlayPresentationData(expandData: expandData())
                                         (strongSelf.rootController.viewControllers.last as? ViewController)?.present(chatController, in: .window(.root), with: ChatControllerOverlayPresentationData(expandData: expandData()))

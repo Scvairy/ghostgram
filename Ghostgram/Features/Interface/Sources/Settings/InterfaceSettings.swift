@@ -252,6 +252,7 @@ enum InterfaceSettings {
         let _ = GGSessionSettings.restore
         let _ = GGSessionSettings.lifetime
         let _ = GGSessionSettings.recoverRecordings
+        let _ = GGSessionSettings.chatTabs
         let _ = InterfaceSettings.lastFolder
         let _ = InterfaceSettings.folderBarHeightOffset
 

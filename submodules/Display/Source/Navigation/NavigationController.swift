@@ -583,9 +583,15 @@ open class NavigationController: UINavigationController, ContainableController, 
             if (layout.inputHeight ?? 0.0).isZero {
                 let minimizedContainerHeight = minimizedContainer.collapsedHeight(layout: layout)
                 updatedSize.height -= minimizedContainerHeight
-                updatedIntrinsicInsets.bottom = 0.0
+                if minimizedContainerHeight > 0.0 { updatedIntrinsicInsets.bottom = 0.0 } // GHOST: no panel, no room for it (GGNavigationHooks.hidesMinimizedPanel)
                 updatedAdditionalInsets.bottom += minimizedContainerHeight
             }
+        }
+        // GHOST: a chat tab's screens are first laid out in the height its picture was taken in (GGMinimizedStack)
+        if let heldHeight = self.ggHeldContentHeight, (layout.inputHeight ?? 0.0).isZero, heldHeight <= layout.size.height {
+            updatedSize.height = heldHeight
+            updatedIntrinsicInsets.bottom = heldHeight == layout.size.height ? layout.intrinsicInsets.bottom : 0.0
+            updatedAdditionalInsets.bottom = layout.additionalInsets.bottom + layout.size.height - heldHeight
         }
         overlayContainerLayout = overlayContainerLayout.withUpdatedAdditionalInsets(updatedAdditionalInsets)
         
@@ -1041,7 +1047,7 @@ open class NavigationController: UINavigationController, ContainableController, 
                     let updatedLayout = layout.withUpdatedSize(updatedSize).withUpdatedIntrinsicInsets(updatedIntrinsicInsets)
                     transition.updateFrame(node: flatContainer, frame: CGRect(origin: CGPoint(), size: updatedSize))
                     flatContainer.update(layout: updatedLayout, canBeClosed: false, controllers: controllers, transition: transition)
-                    flatContainer.minimizedContainer = self.minimizedContainer
+                    flatContainer.minimizedContainer = GGNavigationHooks.isMinimizedPanelHidden ? nil : self.minimizedContainer // GHOST: see above
                 case let .split(splitContainer):
                     let flatContainer = NavigationContainer(isFlat: self.isFlat, controllerRemoved: { [weak self] controller in
                         self?.controllerRemoved(controller)
@@ -1329,6 +1335,7 @@ open class NavigationController: UINavigationController, ContainableController, 
         
         if let minimizedContainer = self.minimizedContainer {
             minimizedContainer.frame = CGRect(origin: .zero, size: layout.size)
+            minimizedContainer.isHidden = self.ggHeldContentHeight != nil // GHOST: it comes up when the screens give it room
             minimizedContainer.updateLayout(layout, transition: transition)
         }
         
@@ -1621,12 +1628,14 @@ open class NavigationController: UINavigationController, ContainableController, 
     }
     
     public func pushViewController(_ controller: ViewController, animated: Bool = true, completion: @escaping () -> Void) {
+        if GGNavigationHooks.push?(self, controller, animated, completion) == true { return } // GHOST: chat tabs
         var controllers = self.viewControllers
         controllers.append(controller)
         self.setViewControllers(controllers, animated: animated, completion: completion)
     }
         
     open override func pushViewController(_ viewController: UIViewController, animated: Bool) {
+        if let controller = viewController as? ViewController, GGNavigationHooks.push?(self, controller, animated, {}) == true { return } // GHOST: chat tabs
         var controllers = self.viewControllers
         controllers.append(viewController)
         self.setViewControllers(controllers, animated: animated)
@@ -1788,6 +1797,7 @@ open class NavigationController: UINavigationController, ContainableController, 
     }
     
     public func setViewControllers(_ viewControllers: [UIViewController], animated: Bool, completion: @escaping () -> Void) {
+        GGNavigationHooks.willSetViewControllers?(self, viewControllers) // GHOST: chat tabs
         let requestedViewControllers = viewControllers
         var viewControllers: [UIViewController] = []
         for controller in requestedViewControllers {
@@ -1853,6 +1863,42 @@ open class NavigationController: UINavigationController, ContainableController, 
         minimizedContainer?.addController(viewController, topEdgeOffset: topEdgeOffset, beforeMaximize: beforeMaximize, transition: transition)
     }
     
+    // GHOST: the height the screens keep under a chat tab's picture, with the panel away (GGMinimizedStack)
+    public private(set) var ggHeldContentHeight: CGFloat?
+    
+    /// Takes effect with the next layout. false: the screens get this height anyway.
+    public func ggHoldContentHeight(_ height: CGFloat) -> Bool {
+        guard let layout = self.validLayout, height > 0.0, height <= layout.size.height else {
+            return false
+        }
+        let regularHeight = layout.size.height - (self.minimizedContainer?.collapsedHeight(layout: layout) ?? 0.0)
+        if abs(height - regularHeight) < 1.0 {
+            return false
+        }
+        self.ggHeldContentHeight = height
+        return true
+    }
+    
+    /// Before the first card goes to the panel: the screens keep the height they have now until it is released.
+    public func ggHoldCurrentContentHeight() {
+        if let layout = self.validLayout, self.minimizedContainer == nil {
+            self.ggHeldContentHeight = layout.size.height
+        }
+    }
+    
+    /// The screens take the height they keep, and the panel comes up beside them.
+    public func ggReleaseContentHeight(transition: ContainedViewLayoutTransition) {
+        if self.ggHeldContentHeight == nil {
+            return
+        }
+        self.ggHeldContentHeight = nil
+        self.updateContainersNonReentrant(transition: transition)
+        if let layout = self.validLayout, let minimizedContainer = self.minimizedContainer {
+            minimizedContainer.isHidden = false
+            transition.animatePositionAdditive(node: minimizedContainer, offset: CGPoint(x: 0.0, y: minimizedContainer.collapsedHeight(layout: layout)))
+        }
+    }
+    
     private var isMaximizing = false
     public func maximizeViewController(_ viewController: MinimizableController, animated: Bool) {
         guard let minimizedContainer = self.minimizedContainer else {
@@ -1864,6 +1910,22 @@ open class NavigationController: UINavigationController, ContainableController, 
         }
         minimizedContainer.maximizeController(viewController, animated: animated, completion: { [weak self] dismissed in
             guard let self else {
+                return
+            }
+            // GHOST: a chat tab is a card for a stack of screens: the screens go on the stack, not the card. The panel and the
+            // modal pose go first, so the screens are laid out at once in the size they keep (GGMinimizedStack)
+            if let stack = viewController as? GGMinimizedStack {
+                viewController.isMinimized = false
+                self.isMaximizing = false
+                let replacedControllers = stack.ggMinimizeReplacedControllers(navigationController: self)
+                if let minimizedContainer = self.minimizedContainer, minimizedContainer.controllers.isEmpty {
+                    self.minimizedContainer = nil
+                    minimizedContainer.removeFromSupernode()
+                }
+                let remainingControllers = self.viewControllers.filter { controller in
+                    return !replacedControllers.contains(where: { $0 === controller })
+                }
+                self.setViewControllers(remainingControllers + (stack.ggTakeRestoredControllers(navigationController: self, above: remainingControllers) as [UIViewController]), animated: false)
                 return
             }
             var viewControllers = self.viewControllers

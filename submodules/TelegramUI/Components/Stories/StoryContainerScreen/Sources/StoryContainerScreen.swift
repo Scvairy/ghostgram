@@ -2503,7 +2503,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         }
     }
     
-    func dismissWithoutTransitionOut(completion: (() -> Void)? = nil) {
+    public func dismissWithoutTransitionOut(completion: (() -> Void)? = nil) { // GHOST: public for GGChatTabs
         self.focusedItemPromise.set(.single(nil))
         
         if let componentView = self.node.hostView.componentView as? StoryContainerScreenComponent.View {

@@ -34,6 +34,15 @@ struct GGSessionSnapshot: Codable, Equatable {
         case info(peerId: Int64)
     }
 
+    /// A minimized chat (GGChatTabs): the screens it holds, bottom first, and the title its card shows until the
+    /// chat's own is loaded.
+    struct Tab: Codable, Equatable {
+        var screens: [Screen]
+        var title: String
+        /// Its place among the tabs (GGTabOrder).
+        var order: Int?
+    }
+
     var accountPeerId: Int64
     /// "chats", "contacts", "calls", "settings"; nil = another tab (the selection is left as it is).
     var tab: String?
@@ -41,6 +50,10 @@ struct GGSessionSnapshot: Codable, Equatable {
     var folderId: Int32
     var keptReadPeerIds: [Int64]
     var screens: [Screen]
+    /// The minimized chats, oldest first; nil in a session saved before there were any.
+    var tabs: [Tab]?
+    /// The place among the tabs of the chat on screen, if it has been one.
+    var currentOrder: Int?
 }
 
 enum GGSessionRestore {
@@ -57,6 +70,10 @@ enum GGSessionRestore {
     private static var didRestore = false
     /// Saving waits until a launch's restore has pushed its screens, so a half-restored state never replaces it.
     private static var isRestoring = false
+    /// «Сбросить состояние» on the app icon.
+    private static let resetShortcutType = "ghostgram.session.reset"
+    /// The launch was asked not to restore anything.
+    private static var isRestoreCancelled = false
 
     static func register() {
         GGLifecycleHooks.rootControllersDidLoad.register({ context, navigationController in
@@ -77,6 +94,49 @@ enum GGSessionRestore {
         GGLifecycleHooks.applicationDidEnterBackground.register({
             GGSessionRestore.save(leavingApp: true)
         }, order: 200)
+        GGSessionRestore.registerResetShortcut()
+    }
+
+    // MARK: Resetting
+
+    /// The way out of a state that comes back with every launch: on a cold launch nothing is restored, in a running app
+    /// the tabs and all screens above the chat list are closed.
+    private static func registerResetShortcut() {
+        GGAppShortcutHooks.items.register({ _ in
+            return GGLocalization.shared.languageCodeSignal
+            |> map { _ -> [GGAppShortcutItem] in
+                return [GGAppShortcutItem(type: GGSessionRestore.resetShortcutType, title: GGStrings.Interface.Session.reset, subtitle: GGStrings.Interface.Session.resetInfo, systemImageName: "arrow.counterclockwise")]
+            }
+        }, order: 200)
+        // Before there is an account, and so before the restore.
+        GGAppShortcutHooks.willPerform.register({ type in
+            if type == GGSessionRestore.resetShortcutType {
+                GGSessionRestore.isRestoreCancelled = true
+                GGSessionRestore.isRestoring = false
+                GGSessionRestore.forgetSession()
+            }
+        }, order: 200)
+        GGAppShortcutHooks.perform.register({ type, _ in
+            if type != GGSessionRestore.resetShortcutType {
+                return false
+            }
+            if let root = GGSessionRestore.root {
+                GGChatTabs.closeAll(root: root)
+                if let tabController = root.rootTabController, let index = tabController.controllers.firstIndex(where: { $0 === root.chatListController }) {
+                    tabController.selectedIndex = index
+                }
+            }
+            GGSessionRestore.forgetSession()
+            return true
+        }, order: 200)
+    }
+
+    private static func forgetSession() {
+        let defaults = UserDefaults.standard
+        for key in [GGSessionRestore.snapshotKey, GGSessionRestore.savedAtKey, GGSessionRestore.restoreAttemptKey] {
+            defaults.removeObject(forKey: key)
+        }
+        GGSessionRestore.lastSaved = nil
     }
 
     // MARK: Saving
@@ -155,22 +215,28 @@ enum GGSessionRestore {
 
         var screens: [GGSessionSnapshot.Screen] = []
         for controller in root.viewControllers.dropFirst() {
-            if let chat = controller as? ChatControllerImpl {
-                if let screen = GGSessionRestore.chatScreen(chat) {
-                    screens.append(screen)
-                }
-            } else if let chatList = controller as? ChatListController {
-                if case let .forum(peerId) = chatList.location {
-                    screens.append(.topics(peerId: peerId.toInt64()))
-                }
-            } else if let info = controller as? PeerInfoScreen {
-                if case .peer = info.chatLocation {
-                    screens.append(.info(peerId: info.peerId.toInt64()))
-                }
+            if let screen = GGSessionRestore.screen(of: controller) {
+                screens.append(screen)
             }
         }
 
-        return GGSessionSnapshot(accountPeerId: context.account.peerId.toInt64(), tab: tab, folderId: folderId, keptReadPeerIds: keptReadPeerIds, screens: screens)
+        return GGSessionSnapshot(accountPeerId: context.account.peerId.toInt64(), tab: tab, folderId: folderId, keptReadPeerIds: keptReadPeerIds, screens: screens, tabs: GGChatTabs.savedTabs(root: root), currentOrder: GGChatTabs.currentOrder(root: root))
+    }
+
+    /// How to reopen a screen; nil = it can't be.
+    static func screen(of controller: UIViewController) -> GGSessionSnapshot.Screen? {
+        if let chat = controller as? ChatControllerImpl {
+            return GGSessionRestore.chatScreen(chat)
+        } else if let chatList = controller as? ChatListController {
+            if case let .forum(peerId) = chatList.location {
+                return .topics(peerId: peerId.toInt64())
+            }
+        } else if let info = controller as? PeerInfoScreen {
+            if case .peer = info.chatLocation {
+                return .info(peerId: info.peerId.toInt64())
+            }
+        }
+        return nil
     }
 
     private static func chatScreen(_ controller: ChatControllerImpl) -> GGSessionSnapshot.Screen? {
@@ -214,6 +280,9 @@ enum GGSessionRestore {
             return
         }
         GGSessionRestore.didRestore = true
+        if GGSessionRestore.isRestoreCancelled {
+            return
+        }
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: GGSessionRestore.restoreAttemptKey) {
             // The last launch's restore didn't survive: start as usual, and forget the session that brought it down.
@@ -239,6 +308,9 @@ enum GGSessionRestore {
     }
 
     private static func apply(_ snapshot: GGSessionSnapshot, context: AccountContext, root: TelegramRootController) {
+        if GGSessionRestore.isRestoreCancelled {
+            return
+        }
         if let tab = snapshot.tab, let tabController = root.rootTabController {
             let controller: ViewController?
             switch tab {
@@ -268,12 +340,19 @@ enum GGSessionRestore {
             })
         }
 
+        GGChatTabs.restore(snapshot.tabs ?? [], context: context, root: root)
+
         // A launch that already opened something (a notification, a link) keeps it instead of the old screens.
         if root.viewControllers.count > 1 {
             GGSessionRestore.finishRestoring()
             return
         }
-        GGSessionRestore.open(snapshot.screens[...], context: context, root: root)
+        GGSessionRestore.open(snapshot.screens[...], context: context, root: root, completion: { [weak root] in
+            if let root, let order = snapshot.currentOrder {
+                GGChatTabs.restoreCurrentOrder(order, root: root)
+            }
+            GGSessionRestore.finishRestoring()
+        })
     }
 
     /// The restore's screens are open: saving resumes, and once they have stayed up for a few seconds the restore
@@ -286,18 +365,18 @@ enum GGSessionRestore {
     }
 
     /// Pushes `screens` one after another, without animation. A screen whose peer is gone is skipped.
-    private static func open(_ screens: ArraySlice<GGSessionSnapshot.Screen>, context: AccountContext, root: TelegramRootController) {
+    static func open(_ screens: ArraySlice<GGSessionSnapshot.Screen>, context: AccountContext, root: TelegramRootController, completion: @escaping () -> Void) {
         guard let screen = screens.first else {
-            GGSessionRestore.finishRestoring()
+            completion()
             return
         }
         let rest = screens.dropFirst()
         let next: () -> Void = { [weak root] in
             guard let root else {
-                GGSessionRestore.finishRestoring()
+                completion()
                 return
             }
-            GGSessionRestore.open(rest, context: context, root: root)
+            GGSessionRestore.open(rest, context: context, root: root, completion: completion)
         }
         let peerId: PeerId
         switch screen {

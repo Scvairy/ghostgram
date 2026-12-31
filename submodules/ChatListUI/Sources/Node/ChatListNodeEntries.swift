@@ -639,6 +639,64 @@ private func chatListItemIsPinned(_ item: EngineChatList.Item?) -> Bool {
     return false
 }
 
+// GHOST: the chats a picker suggests above the others, top to bottom, each once.
+private func ggSuggestedPeers(mode: ChatListNodeMode, accountPeerId: EnginePeer.Id) -> [EnginePeer] {
+    guard case let .peers(_, _, _, topPeers, _, _, _) = mode else {
+        return []
+    }
+    var result: [EnginePeer] = []
+    for topPeer in topPeers {
+        if case let .peer(peer) = topPeer, peer.id != accountPeerId, !result.contains(where: { $0.id == peer.id }) {
+            result.append(peer)
+        }
+    }
+    return result
+}
+
+// GHOST: a suggested chat's row, `listed` = its row among the loaded chats. Its place is above Saved Messages.
+private func ggSuggestedPeerEntry(peer: EnginePeer, rank: Int, listed: ChatListNodeEntry.PeerEntryData?, state: ChatListNodeState) -> ChatListNodeEntry.PeerEntryData? {
+    let index: EngineChatList.Item.Index = .chatList(EngineChatList.Item.Index.ChatList(pinningIndex: 0, messageIndex: EngineMessage.Index(id: EngineMessage.Id(peerId: peer.id, namespace: 0, id: 0), timestamp: Int32.max - Int32(rank))))
+    if var listed {
+        listed.index = index
+        return listed
+    }
+    // A secret chat's row needs its user too.
+    if case .secretChat = peer {
+        return nil
+    }
+    var entry = ChatListNodeEntry.PeerEntryData(
+        index: index,
+        presentationData: state.presentationData,
+        messages: [],
+        readState: nil,
+        isRemovedFromTotalUnreadCount: false,
+        draftState: nil,
+        mediaDraftContentType: nil,
+        peer: EngineRenderedPeer(peerId: peer.id, peers: [peer.id: peer], associatedMedia: [:]),
+        threadInfo: nil,
+        presence: nil,
+        hasUnseenMentions: false,
+        hasUnseenReactions: false,
+        hasUnseenPollVotes: false,
+        editing: state.editing,
+        hasActiveRevealControls: false,
+        selected: state.selectedPeerIds.contains(peer.id),
+        inputActivities: nil,
+        promoInfo: nil,
+        hasFailedMessages: false,
+        isContact: false,
+        autoremoveTimeout: nil,
+        forumTopicData: nil,
+        topForumTopicItems: [],
+        revealed: false,
+        storyState: nil,
+        requiresPremiumForMessaging: false,
+        displayAsTopicList: false
+    )
+    entry.displaysAsPinned = false
+    return entry
+}
+
 public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, savedMessagesPeer: EnginePeer?, foundPeers: [(EnginePeer, EnginePeer?)], hideArchivedFolderByDefault: Bool, displayArchiveIntro: Bool, mode: ChatListNodeMode, chatListLocation: ChatListControllerLocation, contacts: [ChatListContactPeer], accountPeerId: EnginePeer.Id, isMainTab: Bool, ggContext: AccountContext? = nil /* GHOST: promoted chat policy (GGChatListHooks.hidesPromoChat) */) -> (entries: [ChatListNodeEntry], loading: Bool) {
     var groupItems = view.groupItems
     if isMainTab && state.archiveStoryState != nil && groupItems.isEmpty {
@@ -698,6 +756,11 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
         foundPeerIds.insert(peer.0.id)
     }
     
+    // GHOST: a picker's suggested chats (the author, chats in tabs) are the chats' own rows, moved to the top: they can be
+    // selected and are not listed twice
+    var ggSuggestedEntries: [EnginePeer.Id: ChatListNodeEntry.PeerEntryData] = [:]
+    let ggSuggestedPeerIds = ggSuggestedPeers(mode: mode, accountPeerId: accountPeerId).map(\.id)
+    
     if !view.hasLater && savedMessagesPeer == nil {
         pinnedIndexOffset += UInt16(filteredAdditionalItemEntries.count)
     }
@@ -724,7 +787,8 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
             threadId = threadIdValue
         }
         
-        if let savedMessagesPeer = savedMessagesPeer, let peerId = peerId, savedMessagesPeer.id == peerId || foundPeerIds.contains(peerId) {
+        let ggIsSuggested = threadId == nil && peerId.flatMap { ggSuggestedPeerIds.contains($0) } == true // GHOST: see ggSuggestedEntries
+        if !ggIsSuggested, let savedMessagesPeer = savedMessagesPeer, let peerId = peerId, savedMessagesPeer.id == peerId || foundPeerIds.contains(peerId) {
             if threadId == nil {
                 if savedMessagesPeer.id == peerId {
                     savedMessagesItem = entry
@@ -816,6 +880,11 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
             displayAsTopicList: entry.displayAsTopicList
         )
         peerEntryData.isSpam = entry.isSpam
+        if ggIsSuggested, let peerId { // GHOST: see ggSuggestedEntries
+            peerEntryData.displaysAsPinned = chatListItemIsPinned(entry)
+            ggSuggestedEntries[peerId] = peerEntryData
+            continue loop
+        }
         let entry: ChatListNodeEntry = .PeerEntry(peerEntryData)
         
         if let threadInfo, threadInfo.isHidden {
@@ -835,7 +904,7 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
         if let savedMessagesPeer = savedMessagesPeer {
             if !foundPeers.isEmpty {
                 var foundPinningIndex: UInt16 = UInt16(foundPeers.count)
-                for peer in foundPeers.reversed() {
+                for peer in foundPeers.reversed() where !ggSuggestedPeerIds.contains(peer.0.id) { // GHOST: see ggSuggestedEntries
                     var peers: [EnginePeer.Id: EnginePeer] = [peer.0.id: peer.0]
                     if let chatPeer = peer.1 {
                         peers[chatPeer.id] = chatPeer
@@ -1026,8 +1095,16 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
                     index += 1
                 }
                 
+                // GHOST: see ggSuggestedEntries
+                for (rank, peer) in ggSuggestedPeers(mode: mode, accountPeerId: accountPeerId).enumerated().reversed() {
+                    if let entry = ggSuggestedPeerEntry(peer: peer, rank: rank, listed: ggSuggestedEntries[peer.id], state: state) {
+                        result.append(.PeerEntry(entry))
+                    }
+                }
+                
                 index = 0
                 for topPeer in topPeers.reversed() {
+                    if case .peer = topPeer { continue } // GHOST: see ggSuggestedEntries
                     result.append(.TopPeer(index: index, peer: topPeer))
                     index += 1
                 }

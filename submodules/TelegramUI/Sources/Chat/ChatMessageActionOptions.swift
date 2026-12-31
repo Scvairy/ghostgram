@@ -675,7 +675,7 @@ func moveReplyMessageToAnotherChat(selfController: ChatControllerImpl, replySubj
                 multipleSelection: false,
                 forwardedMessageIds: [],
                 selectForumThreads: true,
-                suggestedPeers: suggestedPeers,
+                suggestedPeers: suggestedPeers + GGChatTabs.suggestedPeers(context: selfController.context), // GHOST: then the chats in tabs
                 channelDirectMessages: channelDirectMessages
             ))
             let context = selfController.context

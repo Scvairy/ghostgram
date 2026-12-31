@@ -8301,6 +8301,16 @@ public enum GGStrings {
                 return GGLocalization.shared.string("interface.menu.characterCounterInfo")
             }
 
+            /// Chat Tabs
+            public static var chatTabs: Swift.String {
+                return GGLocalization.shared.string("interface.menu.chatTabs")
+            }
+
+            /// Pull a chat down by its title to minimize it to a tab. Swipe up on the message field, a channel's button or the tab bar to see all tabs; a mini app's minimiz...
+            public static var chatTabsInfo: Swift.String {
+                return GGLocalization.shared.string("interface.menu.chatTabsInfo")
+            }
+
             /// Blue
             public static var colorBlue: Swift.String {
                 return GGLocalization.shared.string("interface.menu.colorBlue")
@@ -9021,6 +9031,18 @@ public enum GGStrings {
             }
         }
 
+        public enum Session {
+            /// Reset State
+            public static var reset: Swift.String {
+                return GGLocalization.shared.string("interface.session.reset")
+            }
+
+            /// Close tabs and open chats
+            public static var resetInfo: Swift.String {
+                return GGLocalization.shared.string("interface.session.resetInfo")
+            }
+        }
+
         public enum SettingsTab {
             /// Drag an item by ≡ to change the order within its block. Tap an item to hide it. Hidden items are still found by Settings search.
             public static var itemsFooter: Swift.String {
@@ -9164,6 +9186,28 @@ public enum GGStrings {
             /// Order and names
             public static var tabsHeader: Swift.String {
                 return GGLocalization.shared.string("interface.tabBar.tabsHeader")
+            }
+        }
+
+        public enum Tabs {
+            /// New tab
+            public static var newTab: Swift.String {
+                return GGLocalization.shared.string("interface.tabs.newTab")
+            }
+
+            /// Open in Background Tab
+            public static var openInBackground: Swift.String {
+                return GGLocalization.shared.string("interface.tabs.openInBackground")
+            }
+
+            /// Chat opened in a background tab
+            public static var openedInBackground: Swift.String {
+                return GGLocalization.shared.string("interface.tabs.openedInBackground")
+            }
+
+            /// {count} Tabs
+            public static func total(count: Swift.Int) -> Swift.String {
+                return GGLocalization.shared.plural("interface.tabs.total", count: count, [])
             }
         }
     }

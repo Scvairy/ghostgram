@@ -158,6 +158,8 @@
   "interface.menu.changedLabel": "Змінено",
   "interface.menu.characterCounter": "Лічильник символів",
   "interface.menu.characterCounterInfo": "Кількість символів з першої літери — поруч із кнопкою надсилання",
+  "interface.menu.chatTabs": "Вкладки чатів",
+  "interface.menu.chatTabsInfo": "Потягніть чат униз за заголовок, щоб згорнути його у вкладку. Список вкладок відкривається свайпом угору по полю введення, кнопці каналу або панелі вкладок, а також кнопкою згортання мінізастосунку",
   "interface.menu.colorBlue": "Синій",
   "interface.menu.colorGray": "Сірий",
   "interface.menu.colorGreen": "Зелений",
@@ -304,6 +306,8 @@
   "interface.recovery.videoText": "Відеоповідомлення ({duration}) для {chat} записувалося, коли застосунок зупинився.",
   "interface.recovery.videoTitle": "Невідправлене відеоповідомлення",
   "interface.recovery.voiceRecovered": "Невідправлене голосове ({duration}) відновлено як чернетку в чаті {chat}",
+  "interface.session.reset": "Скинути стан",
+  "interface.session.resetInfo": "Закрити вкладки й відкриті чати",
   "interface.settingsTab.itemsFooter": "Перетягніть пункт за ≡, щоб змінити порядок у межах його блоку. Натисніть на пункт, щоб сховати його. Прихований пункт, як і раніше, знаходить пошук налаштувань.",
   "interface.settingsTab.itemsHeader": "Пункти Telegram",
   "interface.settingsTab.itemsTitle": "Пункти вкладки «Налаштування»",
@@ -331,5 +335,12 @@
   "interface.tabBar.renameTitle": "Назва вкладки",
   "interface.tabBar.resetText": "Порядок, назви та приховані вкладки повернуться як у Telegram.",
   "interface.tabBar.tabsFooter": "Перетягніть вкладку за ≡, щоб змінити порядок. Натисніть на неї, щоб перейменувати або сховати. «Чати» й «Налаштування» сховати не можна.",
-  "interface.tabBar.tabsHeader": "Порядок і назви"
+  "interface.tabBar.tabsHeader": "Порядок і назви",
+  "interface.tabs.newTab": "Нова вкладка",
+  "interface.tabs.openInBackground": "Відкрити у фоновій вкладці",
+  "interface.tabs.openedInBackground": "Чат відкрито у фоновій вкладці",
+  "interface.tabs.total#few": "{count} вкладки",
+  "interface.tabs.total#many": "{count} вкладок",
+  "interface.tabs.total#one": "{count} вкладка",
+  "interface.tabs.total#other": "{count} вкладки"
 }

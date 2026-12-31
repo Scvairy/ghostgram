@@ -16,6 +16,7 @@ import TelegramPresentationData
 import TelegramStringFormatting
 import ChatTimerScreen
 import NotificationPeerExceptionController
+import GGCore // GHOST: Ghostgram strings
 import GGFeaturesShared // GHOST: Swiftgram-parity settings (W5-SG)
 
 public func archiveContextMenuItems(context: AccountContext, group: EngineChatList.Group, chatListController: ChatListMenuHost?) -> Signal<[ContextMenuItem], NoError> {
@@ -85,6 +86,7 @@ private func chatContextMenuPeerIsMuted(peer: EnginePeer, notificationSettings: 
 public func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoInfo: ChatListNodeEntryPromoInfo?, source: ChatContextMenuSource, chatListController: ChatListMenuHost?, joined: Bool) -> Signal<[ContextMenuItem], NoError> {
     let presentationData = context.sharedContext.currentPresentationData.with({ $0 })
     let strings = presentationData.strings
+    let ggNavigationController = (chatListController?.navigationController as? NavigationController).flatMap { GGChatListHooks.canOpenInBackground?($0) == true ? $0 : nil } // GHOST: asked on the main thread, see «Открыть в фоновой вкладке»
 
     return combineLatest(
         context.engine.data.get(TelegramEngine.EngineData.Item.Messages.ChatListGroup(id: peerId)),
@@ -213,6 +215,16 @@ public func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id,
                             isCommunity = true
                         } else {
                             isCommunity = false
+                        }
+                        
+                        // GHOST: «Открыть в фоновой вкладке» (GGChatListHooks.openInBackground)
+                        if let ggNavigationController, !isCommunity {
+                            items.append(.action(ContextMenuActionItem(text: GGStrings.Interface.Tabs.openInBackground, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/AddSquare"), color: theme.contextMenu.primaryColor) }, action: { [weak ggNavigationController] c, f in
+                                if let ggNavigationController {
+                                    GGChatListHooks.openInBackground?(context, peerId, ggNavigationController, c?.view)
+                                }
+                                f(.default)
+                            })))
                         }
                         
                         // A folder's include/exclude lists are matched against a peer's identity-overriding

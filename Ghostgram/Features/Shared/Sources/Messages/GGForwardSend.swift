@@ -19,6 +19,15 @@ public enum GGForwardSend {
         }
     }
 
+    /// The chat the pickers list first, as Telegram does when replying in another chat. Empty: the messages are the
+    /// account's own, a channel's or of several people.
+    public static func suggestedAuthors(of messages: [Message], accountPeerId: PeerId) -> [EnginePeer] {
+        guard let author = messages.first?.author.flatMap(EnginePeer.init), case .user = author, author.id != accountPeerId, messages.allSatisfy({ $0.author?.id == author.id }) else {
+            return []
+        }
+        return [author]
+    }
+
     /// `silent` — without sound; `scheduleTime` — scheduled (`scheduleWhenOnlineTimestamp` = when
     /// online). `completion` gets the copy step's result on the main queue; when it has no messages
     /// nothing was sent, the comment included.

@@ -248,6 +248,11 @@ extension ChatControllerImpl {
                                                 self.openPeer(peer: peer, navigation: navigation, fromMessage: fromMessage, fromReactionMessageId: fromReactionMessageId, expandAvatar: expandAvatar, peerTypes: peerTypes)
                                             })
                                         } else {
+                                            // GHOST: a chat opened from a link has its own tab, which may be there already (GGChatTabs)
+                                            if GGChatTabs.isEnabled, let navigationController = self.effectiveNavigationController {
+                                                self.context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: self.context, chatLocation: .peer(peer), subject: subject, keepStack: .always, peekData: peekData, skipAgeVerification: true))
+                                                return
+                                            }
                                             if case let .channel(channel) = peer, channel.isForumOrMonoForum {
                                                 self.effectiveNavigationController?.pushViewController(self.context.sharedContext.makeChatListController(context: self.context, location: .forum(peerId: channel.id), controlsHistoryPreload: false, hideNetworkActivityStatus: false, previewing: false, enableDebugActions: false, isSideList: false))
                                             } else {

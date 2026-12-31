@@ -1025,7 +1025,10 @@ public final class WebAppController: ViewController, AttachmentContainable {
                                 guard let self else {
                                     return
                                 }
-                                self.controller?.requestMinimize(topEdgeOffset: nil, initialVelocity: nil)
+                                // GHOST: opens the list of tabs, when that has no panel at the bottom
+                                GGNavigationHooks.openingMinimizedList(.open) {
+                                    self.controller?.requestMinimize(topEdgeOffset: nil, initialVelocity: nil)
+                                }
                             },
                             morePressed: { [weak self] node, gesture in
                                 guard let self else {

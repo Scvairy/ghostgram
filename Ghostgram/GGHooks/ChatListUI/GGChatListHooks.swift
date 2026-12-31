@@ -47,6 +47,11 @@ public struct GGChatListHeaderContext {
 }
 
 public enum GGChatListHooks {
+    /// A chat's long-press menu: opens the chat in a tab behind the current screen; the view is the menu's, with the
+    /// chat's preview in it. nil = no such item (`canOpenInBackground` answers for a menu, on the main thread).
+    public static var openInBackground: ((AccountContext, EnginePeer.Id, NavigationController, UIView?) -> Void)?
+    public static var canOpenInBackground: ((NavigationController) -> Bool)?
+
     /// Policy: the preview text of a row (chat lock hides it, download status replaces it).
     /// First non-nil wins. Layout path, possibly off the main thread: snapshot reads only.
     public static let previewText = GGHookPoint<(GGChatListRowContext) -> NSAttributedString?>("chatList.previewText")

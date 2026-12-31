@@ -156,6 +156,8 @@
   "interface.menu.changedLabel": "Changed",
   "interface.menu.characterCounter": "Character Counter",
   "interface.menu.characterCounterInfo": "The character count from the first letter, next to the send button",
+  "interface.menu.chatTabs": "Chat Tabs",
+  "interface.menu.chatTabsInfo": "Pull a chat down by its title to minimize it to a tab. Swipe up on the message field, a channel's button or the tab bar to see all tabs; a mini app's minimize button opens them too",
   "interface.menu.colorBlue": "Blue",
   "interface.menu.colorGray": "Gray",
   "interface.menu.colorGreen": "Green",
@@ -300,6 +302,8 @@
   "interface.recovery.videoText": "A video message ({duration}) for {chat} was being recorded when the app stopped.",
   "interface.recovery.videoTitle": "Unsent Video Message",
   "interface.recovery.voiceRecovered": "Unsent voice message ({duration}) is back as a draft in {chat}",
+  "interface.session.reset": "Reset State",
+  "interface.session.resetInfo": "Close tabs and open chats",
   "interface.settingsTab.itemsFooter": "Drag an item by ≡ to change the order within its block. Tap an item to hide it. Hidden items are still found by Settings search.",
   "interface.settingsTab.itemsHeader": "Telegram items",
   "interface.settingsTab.itemsTitle": "Settings Tab Items",
@@ -327,5 +331,10 @@
   "interface.tabBar.renameTitle": "Tab Name",
   "interface.tabBar.resetText": "Order, names and hidden tabs will be as in Telegram.",
   "interface.tabBar.tabsFooter": "Drag a tab by ≡ to change the order. Tap it to rename or hide it. Chats and Settings can't be hidden.",
-  "interface.tabBar.tabsHeader": "Order and names"
+  "interface.tabBar.tabsHeader": "Order and names",
+  "interface.tabs.newTab": "New tab",
+  "interface.tabs.openInBackground": "Open in Background Tab",
+  "interface.tabs.openedInBackground": "Chat opened in a background tab",
+  "interface.tabs.total#one": "{count} Tab",
+  "interface.tabs.total#other": "{count} Tabs"
 }

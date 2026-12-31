@@ -339,6 +339,11 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
         return self.items.map { $0.controller }
     }
     
+    // GHOST: for GGTabGridContainer
+    public var ggEntries: [GGMinimizedEntry] {
+        return self.items.map { GGMinimizedEntry(controller: $0.controller, beforeMaximize: $0.beforeMaximize) }
+    }
+    
     public init(sharedContext: SharedAccountContext) {
         self.sharedContext = sharedContext
         self.presentationData = sharedContext.currentPresentationData.with { $0 }
@@ -1109,7 +1114,10 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
                 transition.updateTransform(node: itemNode, transform: CATransform3DIdentity)
                 
                 if let _ = itemNode.snapshotView {
-                    if itemNode.item.controller.isFullscreen {
+                    // GHOST: a chat tab's snapshot is of the whole screen, status bar included: it ends at the top (GGMinimizedStack)
+                    if itemNode.item.controller is GGMinimizedStack, let snapshotView = itemNode.snapshotView {
+                        transition.updateFrame(view: snapshotView, frame: CGRect(origin: CGPoint(x: snapshotView.frame.minX, y: 0.0), size: snapshotView.frame.size))
+                    } else if itemNode.item.controller.isFullscreen {
                         if layout.size.width < layout.size.height {
                             let snapshotFrame = itemNode.snapshotContainerView.frame.offsetBy(dx: 0.0, dy: (layout.statusBarHeight ?? 0.0) + 10.0)
                             transition.updateFrame(view: itemNode.snapshotContainerView, frame: snapshotFrame)

@@ -98,7 +98,7 @@ public final class PeerSelectionControllerParams {
     public let hasCreation: Bool
     public let immediatelySwitchToContacts: Bool
     public let immediatelyActivateMultipleSelection: Bool
-    public let suggestedPeers: [EnginePeer]
+    public var suggestedPeers: [EnginePeer] // GHOST: var, chats in tabs are added (GGChatTabs.addSuggestions)
     /// A channel offered first, under its own "Direct Messages" header: choosing it selects `monoforum`, the
     /// channel's direct-messages chat.
     public let channelDirectMessages: (channel: EnginePeer, monoforum: EnginePeer)?

@@ -1216,6 +1216,7 @@ public class BrowserScreen: ViewController, MinimizableController {
             navigationController.minimizeViewController(controller, topEdgeOffset: topEdgeOffset, damping: damping, velocity: initialVelocity, beforeMaximize: { _, completion in
                 completion()
             }, setupContainer: { [weak self] current in
+                if let sharedContext = self?.controller?.context.sharedContext, let ggContainer = ggTabGridContainer(current, sharedContext: sharedContext) { return ggContainer } // GHOST: chat tabs
                 let minimizedContainer: MinimizedContainerImpl?
                 if let current = current as? MinimizedContainerImpl {
                     minimizedContainer = current

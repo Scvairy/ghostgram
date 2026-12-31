@@ -171,6 +171,7 @@ enum InterfaceMenu {
             return GGMenuChoiceOption(value: value, title: { InterfaceMenu.sessionLifetimeTitle(value) })
         }), isVisible: { _ in GGSessionSettings.restore.value }))
         GGMenuRegistry.register(GGMenuRow(id: "interface.session.recoverRecordings", section: InterfaceMenu.chatListSession, order: 300, title: { GGStrings.Interface.Menu.recoverRecordings }, subtitle: { GGStrings.Interface.Menu.recoverRecordingsInfo }, kind: .toggle(.global(GGSessionSettings.recoverRecordings))))
+        GGMenuRegistry.register(GGMenuRow(id: "interface.chatTabs", section: InterfaceMenu.chatListSession, order: 50, title: { GGStrings.Interface.Menu.chatTabs }, subtitle: { GGStrings.Interface.Menu.chatTabsInfo }, kind: .toggle(.global(GGSessionSettings.chatTabs))))
     }
 
     // MARK: Панели

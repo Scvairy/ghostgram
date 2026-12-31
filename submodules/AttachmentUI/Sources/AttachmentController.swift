@@ -960,6 +960,7 @@ public class AttachmentController: ViewController, MinimizableController {
                 self?.didMaximizeOnce = true
                 controller?.mainController.beforeMaximize(navigationController: navigationController, completion: completion)
             }, setupContainer: { [weak self] current in
+                if let sharedContext = self?.controller?.context.sharedContext, let ggContainer = ggTabGridContainer(current, sharedContext: sharedContext) { return ggContainer } // GHOST: chat tabs
                 let minimizedContainer: MinimizedContainerImpl?
                 if let current = current as? MinimizedContainerImpl {
                     minimizedContainer = current

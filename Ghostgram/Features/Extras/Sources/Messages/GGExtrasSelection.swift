@@ -55,7 +55,7 @@ enum GGExtrasForwarding {
         }
         // As Telegram's own «Переслать»: «Выбрать» for several chats, a comment, the forward options
         // (names start hidden) and the send menu.
-        let controller = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasFilters: true, multipleSelection: true, forwardedMessageIds: messages.map { $0.id }, selectForumThreads: true, ggHidesSenderNames: hideNames))
+        let controller = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasFilters: true, multipleSelection: true, forwardedMessageIds: messages.map { $0.id }, selectForumThreads: true, suggestedPeers: GGForwardSend.suggestedAuthors(of: messages, accountPeerId: context.account.peerId), ggHidesSenderNames: hideNames))
         controller.peerSelected = { [weak controller] peer, threadId in
             controller?.dismiss()
             GGExtrasForwarding.send(messages, to: peer.id, threadId: threadId, hideNames: hideNames, context: context, toast: GGStrings.Extras.Selection.forwarded)

@@ -2899,6 +2899,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func makePeerSelectionController(_ params: PeerSelectionControllerParams) -> PeerSelectionController {
+        GGChatTabs.addForwardSuggestions(params) // GHOST: chats in tabs are listed first when forwarding
         return PeerSelectionControllerImpl(params)
     }
     

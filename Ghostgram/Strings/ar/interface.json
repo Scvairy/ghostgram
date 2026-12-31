@@ -160,6 +160,8 @@
   "interface.menu.changedLabel": "معدّل",
   "interface.menu.characterCounter": "عدّاد الأحرف",
   "interface.menu.characterCounterInfo": "عدد الأحرف من الحرف الأول، بجانب زر الإرسال",
+  "interface.menu.chatTabs": "علامات تبويب المحادثات",
+  "interface.menu.chatTabsInfo": "اسحب المحادثة إلى الأسفل من عنوانها لتصغيرها إلى علامة تبويب. اسحب إلى الأعلى على حقل الرسالة أو زر القناة أو شريط التبويب لعرض كل علامات التبويب، ويفتحها أيضًا زر تصغير التطبيق المصغر",
   "interface.menu.colorBlue": "أزرق",
   "interface.menu.colorGray": "رمادي",
   "interface.menu.colorGreen": "أخضر",
@@ -308,6 +310,8 @@
   "interface.recovery.videoText": "كانت رسالة فيديو ({duration}) إلى {chat} قيد التسجيل عندما توقف التطبيق.",
   "interface.recovery.videoTitle": "رسالة فيديو غير مرسلة",
   "interface.recovery.voiceRecovered": "استُعيدت رسالة صوتية غير مرسلة ({duration}) كمسودة في {chat}",
+  "interface.session.reset": "إعادة تعيين الحالة",
+  "interface.session.resetInfo": "إغلاق علامات التبويب والمحادثات المفتوحة",
   "interface.settingsTab.itemsFooter": "اسحب العنصر من ≡ لتغيير ترتيبه داخل كتلته. انقر على عنصر لإخفائه. يبقى البحث في الإعدادات يعثر على العناصر المخفية.",
   "interface.settingsTab.itemsHeader": "عناصر Telegram",
   "interface.settingsTab.itemsTitle": "عناصر علامة التبويب «الإعدادات»",
@@ -335,5 +339,14 @@
   "interface.tabBar.renameTitle": "اسم علامة التبويب",
   "interface.tabBar.resetText": "سيكون الترتيب والأسماء والعلامات المخفية كما في Telegram.",
   "interface.tabBar.tabsFooter": "اسحب علامة التبويب من ≡ لتغيير الترتيب. انقر عليها لإعادة تسميتها أو إخفائها. لا يمكن إخفاء «المحادثات» و«الإعدادات».",
-  "interface.tabBar.tabsHeader": "الترتيب والأسماء"
+  "interface.tabBar.tabsHeader": "الترتيب والأسماء",
+  "interface.tabs.newTab": "علامة تبويب جديدة",
+  "interface.tabs.openInBackground": "فتح في علامة تبويب بالخلفية",
+  "interface.tabs.openedInBackground": "تم فتح المحادثة في علامة تبويب بالخلفية",
+  "interface.tabs.total#few": "{count} علامات تبويب",
+  "interface.tabs.total#many": "{count} علامة تبويب",
+  "interface.tabs.total#one": "علامة تبويب واحدة",
+  "interface.tabs.total#other": "{count} علامة تبويب",
+  "interface.tabs.total#two": "علامتا تبويب",
+  "interface.tabs.total#zero": "لا توجد علامات تبويب"
 }

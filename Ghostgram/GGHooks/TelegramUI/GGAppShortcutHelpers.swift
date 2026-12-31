@@ -12,7 +12,7 @@ private let ggQuickActionLimit = 4
 
 /// GHOST hook target: AppDelegate's quick actions — the features' items of the active account go first,
 /// nearest to the icon; when the total passes four, Telegram's least needed ones make room: «App Icon»
-/// (Ghostgram ships one icon), then «New Message». Re-emits whenever a feature's list changes. Without
+/// (Ghostgram ships one icon), then «New Message», then «Search». Re-emits whenever a feature's list changes. Without
 /// providers: Telegram's items unchanged.
 func ggApplicationShortcutItems(_ items: [ApplicationShortcutItem], context: AccountContext) -> Signal<[ApplicationShortcutItem], NoError> {
     if GGAppShortcutHooks.items.isEmpty {
@@ -27,7 +27,7 @@ func ggApplicationShortcutItems(_ items: [ApplicationShortcutItem], context: Acc
             return ApplicationShortcutItem(type: .ggFeature, title: feature.title, subtitle: feature.subtitle, ggFeatureItem: feature)
         }
         var rest = items
-        for dropped in [ApplicationShortcutItemType.appIcon, ApplicationShortcutItemType.compose] where result.count + rest.count > ggQuickActionLimit {
+        for dropped in [ApplicationShortcutItemType.appIcon, ApplicationShortcutItemType.compose, ApplicationShortcutItemType.search] where result.count + rest.count > ggQuickActionLimit {
             rest.removeAll(where: { $0.type == dropped })
         }
         result.append(contentsOf: rest)
