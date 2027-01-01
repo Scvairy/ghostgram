@@ -7203,7 +7203,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("ghostMode.menu.hideReadReceipts")
             }
 
-            /// Read receipts stay on the device, including secret chats and forum topics; voice and video messages are not marked as played. On your side the chat is read a...
+            /// Read receipts stay on the device, including secret chats and forum topics; voice and video messages are not marked as played. Messages stay unread until you ...
             public static var hideReadReceiptsInfo: Swift.String {
                 return GGLocalization.shared.string("ghostMode.menu.hideReadReceiptsInfo")
             }

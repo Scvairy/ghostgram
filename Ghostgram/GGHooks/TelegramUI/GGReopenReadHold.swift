@@ -1,4 +1,5 @@
 // A chat reopened or expanded from preview holds reads until the unread row is tapped, a message is sent or the chat is left.
+// Where ghost mode keeps read receipts, a chat always holds its reads: only the unread row or the read button ends them.
 import Foundation
 import UIKit
 import Display
@@ -99,9 +100,9 @@ enum GGReopenReadHold {
 
     /// Whether the chat's reads are held; switching the setting off lets held chats read again.
     static func signal(_ chat: ChatControllerImpl) -> Signal<Bool, NoError> {
-        return combineLatest(GGReopenReadHold.box(chat).isHeld.get(), GGMessagesSettings.holdReadsOnReturn.signal)
-        |> map { isHeld, isEnabled in
-            return isHeld && isEnabled
+        return combineLatest(GGReopenReadHold.box(chat).isHeld.get(), GGMessagesSettings.holdReadsOnReturn.signal, GGGhostReads.areHidden(chat))
+        |> map { isHeld, isEnabled, isHidden in
+            return isHidden || (isHeld && isEnabled)
         }
         |> distinctUntilChanged
     }
@@ -133,6 +134,8 @@ final class GGHeldUnreadEdge {
     fileprivate var current: State = .normal {
         didSet {
             if self.held { self.hasHeld = true }
+            if self.hasHeld && !self.current.hasUnread { self.isOpeningEdgeStale = true }
+            if !self.current.hasUnread { self.readUpTo = nil }
             if !self.current.hasUnread { self.firstUnread = nil }
             if self.current != oldValue { self.updateReadButton() }
         }
@@ -141,6 +144,11 @@ final class GGHeldUnreadEdge {
     fileprivate var lastVersion: Int?
     private weak var chat: ChatControllerImpl?
     private var hasHeld = false
+    /// The chat was read since it opened: the read edge its history opened with is not the live one any more.
+    private var isOpeningEdgeStale = false
+    private var openingEdge: MessageIndex?
+    /// The last message a tap has read while the chat stays held: the unread messages start after it.
+    private var readUpTo: MessageIndex?
     private let readButton = GGReadButtonVisibility()
     private var held: Bool { self.current != .normal }
 
@@ -169,6 +177,11 @@ final class GGHeldUnreadEdge {
         if self.firstUnread == nil {
             self.firstUnread = self.findFirstUnread(in: view)
         }
+        if self.firstUnread == nil && !self.isOpeningEdgeStale, let chat = self.chat, GGGhostReads.isHidden(chat) {
+            // A long unread topic opens away from its newest message, where the counter alone can't place the edge.
+            self.openingEdge = view.maxReadIndex
+            return view.maxReadIndex
+        }
         guard let firstUnread = self.firstUnread, let first = view.entries.first, let last = view.entries.last,
               first.index <= firstUnread, firstUnread <= last.index else { return nil }
         return firstUnread.peerLocalPredecessor()
@@ -183,7 +196,7 @@ final class GGHeldUnreadEdge {
                 let message = entry.message
                 guard message.id.namespace == Namespaces.Message.Cloud || message.id.namespace == Namespaces.Message.SecretIncoming,
                       !message.flags.intersection(.IsIncomingMask).isEmpty,
-                      !counters.isIncomingMessageIndexRead(message.index) else { continue }
+                      !counters.isIncomingMessageIndexRead(message.index), self.readUpTo.map({ message.index > $0 }) ?? true else { continue }
                 if entry.index == view.entries.first?.index && (view.earlierId != nil || view.holeEarlier) {
                     // An all-unread history page may begin well after the actual boundary.
                     return nil
@@ -191,6 +204,10 @@ final class GGHeldUnreadEdge {
                 return message.index
             }
         case let .thread(count):
+            if let readUpTo = self.readUpTo {
+                guard let first = view.entries.first, first.index <= readUpTo else { return nil }
+                return view.entries.first(where: { $0.index > readUpTo && !$0.message.flags.intersection(.IsIncomingMask).isEmpty })?.index
+            }
             guard count > 0, view.laterId == nil, !view.holeLater else { return nil }
             var remaining = count
             for entry in view.entries.reversed() where !entry.message.flags.intersection(.IsIncomingMask).isEmpty {
@@ -206,18 +223,49 @@ final class GGHeldUnreadEdge {
         return (GGStrings.Chats.ReadHold.tapToRead, { [weak self] in
             guard let self, self.held, let chat = self.chat, chat.isNodeLoaded,
                   chat.chatDisplayNode.historyNode.ggHeldUnreadEdge === self else { return }
+            if GGGhostReads.isHidden(chat) {
+                GGReopenReadHold.release(chat)
+                self.readOnScreen(chat)
+                return
+            }
             chat.chatDisplayNode.historyNode.readVisibleMessagesBeforeLeaving()
             GGReopenReadHold.release(chat)
         })
     }
 
+    /// Reads up to the newest message on screen; the unread row moves below it.
+    private func readOnScreen(_ chat: ChatControllerImpl) {
+        let historyNode = chat.chatDisplayNode.historyNode
+        historyNode.readVisibleMessagesBeforeLeaving()
+        let onScreen = GGReadButtonVisibility.messagesOnScreen(historyNode)
+        var visible = historyNode.ggVisibleReadIndex
+        if visible.map({ !self.isUnread($0) }) ?? true {
+            // Only a part of a tall message is on screen: the row was tapped to read it.
+            visible = onScreen.filter({ !$0.flags.intersection(.IsIncomingMask).isEmpty }).map({ $0.index }).max() ?? visible
+        }
+        guard let visible else {
+            return
+        }
+        self.readUpTo = visible
+        self.firstUnread = nil
+        self.isOpeningEdgeStale = true
+        GGGhostReads.read(chat, upTo: visible, onScreen: onScreen.map({ $0.index }))
+        self.updateReadButton()
+    }
+
     /// Whether reading up to `index` would read anything new.
     private func isUnread(_ index: MessageIndex) -> Bool {
+        if let readUpTo = self.readUpTo, index <= readUpTo {
+            return false
+        }
         if case let .peer(peerId, counters) = self.current, index.id.peerId == peerId, index.id.namespace == Namespaces.Message.Cloud || index.id.namespace == Namespaces.Message.SecretIncoming {
             return !counters.isIncomingMessageIndexRead(index)
         }
         if let firstUnread = self.firstUnread {
             return index >= firstUnread
+        }
+        if !self.isOpeningEdgeStale, let openingEdge = self.openingEdge {
+            return index > openingEdge
         }
         return true
     }

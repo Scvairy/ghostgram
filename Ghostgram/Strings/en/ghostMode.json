@@ -85,7 +85,7 @@
   "ghostMode.menu.hideOnline": "Don't Send \"Online\"",
   "ghostMode.menu.hideOnlineInfo": "You stay \"last seen recently\" while the app is open. After you send a message, the app sets \"offline\" once by itself.",
   "ghostMode.menu.hideReadReceipts": "Don't Read Messages",
-  "ghostMode.menu.hideReadReceiptsInfo": "Read receipts stay on the device, including secret chats and forum topics; voice and video messages are not marked as played. On your side the chat is read as usual.",
+  "ghostMode.menu.hideReadReceiptsInfo": "Read receipts stay on the device, including secret chats and forum topics; voice and video messages are not marked as played. Messages stay unread until you tap the unread messages bar or the read button: that reads up to the last message on screen and sends the receipt.",
   "ghostMode.menu.hideStoryViews": "Don't View Stories",
   "ghostMode.menu.hideStoryViewsInfo": "The author doesn't see your view. On your side the story is marked as viewed and its ring goes out.",
   "ghostMode.menu.hideTyping": "Don't Send \"Typing\"",
