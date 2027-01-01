@@ -429,7 +429,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                     self.tabBarItem.image = icon
                     self.tabBarItem.selectedImage = icon
                     if !self.presentationData.reduceMotion {
-                        self.tabBarItem.animationName = "TabChats"
+                        self.tabBarItem.animationName = tabBarAnimationName("TabChats")
                         self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
                     }
                     
@@ -805,7 +805,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             self.navigationItem.backBarButtonItem = backBarButtonItem
             
             if !self.presentationData.reduceMotion {
-                self.tabBarItem.animationName = "TabChats"
+                self.tabBarItem.animationName = tabBarAnimationName("TabChats")
             } else {
                 self.tabBarItem.animationName = nil
             }

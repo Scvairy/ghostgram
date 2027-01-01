@@ -252,7 +252,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
             // The tab's title and its animation (CLC:790-801).
             if !self.previewing, case .chatList(groupId: .root) = self.location {
                 self.tabBarItem.title = presentationData.strings.DialogList_Title
-                self.tabBarItem.animationName = presentationData.reduceMotion ? nil : "TabChats"
+                self.tabBarItem.animationName = presentationData.reduceMotion ? nil : tabBarAnimationName("TabChats")
             }
         })
         self.setupStories()
@@ -341,7 +341,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
             self.tabBarItem.image = icon
             self.tabBarItem.selectedImage = icon
             if !presentationData.reduceMotion {
-                self.tabBarItem.animationName = "TabChats"
+                self.tabBarItem.animationName = tabBarAnimationName("TabChats")
                 self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
             }
         }

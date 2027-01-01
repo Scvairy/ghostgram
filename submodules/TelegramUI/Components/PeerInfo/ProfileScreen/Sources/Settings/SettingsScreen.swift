@@ -4,6 +4,7 @@ import Display
 import SwiftSignalKit
 import TelegramCore
 import TelegramPresentationData
+import PresentationDataUtils
 import AccountContext
 import ComponentFlow
 import ViewControllerComponent
@@ -266,7 +267,7 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
             self.tabBarItem.title = value.title
             self.tabBarItem.image = value.image
             self.tabBarItem.selectedImage = value.selectedImage
-            self.tabBarItem.animationName = value.isAvatar || value.reduceMotion ? nil : "TabSettings"
+            self.tabBarItem.animationName = value.isAvatar || value.reduceMotion ? nil : tabBarAnimationName("TabSettings")
             self.tabBarItem.ringSelection = value.isAvatar
             self.tabBarItem.badgeValue = value.badgeValue
             self.tabBarItem.accessibilityValue = value.badgeAccessibilityValue

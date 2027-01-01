@@ -115,7 +115,7 @@ public class ContactsController: ViewController {
         self.tabBarItem.image = icon
         self.tabBarItem.selectedImage = icon
         if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabContacts"
+            self.tabBarItem.animationName = tabBarAnimationName("TabContacts")
         }
         
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
@@ -200,7 +200,7 @@ public class ContactsController: ViewController {
         self.title = self.presentationData.strings.Contacts_Title
         self.tabBarItem.title = self.presentationData.strings.Contacts_Title
         if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabContacts"
+            self.tabBarItem.animationName = tabBarAnimationName("TabContacts")
         } else {
             self.tabBarItem.animationName = nil
         }

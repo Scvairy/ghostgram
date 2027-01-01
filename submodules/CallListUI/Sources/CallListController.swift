@@ -149,7 +149,7 @@ public final class CallListController: TelegramBaseController {
             self.tabBarItem.image = icon
             self.tabBarItem.selectedImage = icon
             if !self.presentationData.reduceMotion {
-                self.tabBarItem.animationName = "TabCalls"
+                self.tabBarItem.animationName = tabBarAnimationName("TabCalls")
             }
         }
         
@@ -204,7 +204,7 @@ public final class CallListController: TelegramBaseController {
             
         self.tabBarItem.title = self.presentationData.strings.Calls_TabTitle
         if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabCalls"
+            self.tabBarItem.animationName = tabBarAnimationName("TabCalls")
         } else {
             self.tabBarItem.animationName = nil
         }

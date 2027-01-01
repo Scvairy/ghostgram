@@ -6,6 +6,7 @@ import SwiftSignalKit
 import AccountContext
 import TelegramCore
 import TelegramPresentationData
+import PresentationDataUtils
 import TelegramUIPreferences
 import ContextUI
 import SearchUI
@@ -65,11 +66,11 @@ public final class NewsScreen: ViewController {
         self.tabBarItem.title = self.presentationData.strings.News_Title
         // A long press on the tab shows the "…" menu.
         self.tabBarItemContextActionType = .always
-        let icon = UIImage(bundleImageName: "Chat List/Tabs/IconNews")?.withRenderingMode(.alwaysTemplate)
+        let icon = UIImage(bundleImageName: useSpecialTabBarIcons() ? "Chat List/Tabs/Holiday/IconNews" : "Chat List/Tabs/IconNews")?.withRenderingMode(.alwaysTemplate)
         self.tabBarItem.image = icon
         self.tabBarItem.selectedImage = icon
         if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabNews"
+            self.tabBarItem.animationName = tabBarAnimationName("TabNews")
             self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
         }
 
