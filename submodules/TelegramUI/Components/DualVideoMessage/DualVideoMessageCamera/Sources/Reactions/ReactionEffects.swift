@@ -2,13 +2,11 @@ import Foundation
 import QuartzCore
 import UIKit
 import Display
-import AnimatedStickerNode
-import TelegramAnimatedStickerNode
 import DualRoundVideoModel
 
 /// Telegram's emoji effects played over everything, like a premium sticker's effect: the burst starts at the hand and
 /// flies out past the circle, towards the middle of the screen. The app's own `.tgs` (`DualVideoReaction_<kind>`, in
-/// the app bundle), played by tlottie through `AnimatedStickerNode`.
+/// the app bundle), played by tlottie through `GGReactionEffectView`.
 enum ReactionEffects {
     /// The effect's side, in circle diameters.
     static let scale: CGFloat = 1.6
@@ -23,7 +21,7 @@ enum ReactionEffects {
     /// (container coordinates) and spreading towards `spreadTowardsX`, `scale` circle diameters big. Gone from the
     /// container once played.
     @discardableResult
-    static func play(_ kind: DualRoundVideoReaction.Kind, in container: UIView, circle: CGRect, from position: CGPoint, spreadTowardsX: CGFloat, scale: CGFloat = ReactionEffects.scale) -> UIView? {
+    static func play(_ kind: DualRoundVideoReaction.Kind, in container: UIView, circle: CGRect, from position: CGPoint, spreadTowardsX: CGFloat, scale: CGFloat = ReactionEffects.scale, log: ((String) -> Void)? = nil) -> UIView? {
         guard circle.width > 1.0 else {
             return nil
         }
@@ -38,22 +36,20 @@ enum ReactionEffects {
         let side = circle.width * scale
         let emitter = kind.emitter
 
-        let node = DefaultAnimatedStickerNodeImpl()
-        node.isUserInteractionEnabled = false
-        let pixels = Int(side * UIScreenScale)
-        node.setup(source: AnimatedStickerNodeLocalFileSource(name: self.resourceName(for: kind)), width: pixels, height: pixels, playbackMode: .once, mode: .direct(cachePathPrefix: nil))
-        node.bounds = CGRect(x: 0.0, y: 0.0, width: side, height: side)
-        node.position = CGPoint(x: start.x - (emitter.x - 0.5) * side * (mirrored ? -1.0 : 1.0), y: start.y - (emitter.y - 0.5) * side)
-        node.updateLayout(size: CGSize(width: side, height: side))
+        // GHOST: played by the clock, not by `AnimatedStickerNode`, which played it in slow motion (see the view).
+        let name = self.resourceName(for: kind)
+        let view = GGReactionEffectView(pixels: GGReactionEffectView.pixels(side: side, screenScale: UIScreenScale), makeFrames: {
+            return GGReactionEffectLottieFrames(resourceName: name)
+        }, onFinished: { summary in
+            log?("effect \(kind.rawValue): \(summary)")
+        })
+        view.bounds = CGRect(x: 0.0, y: 0.0, width: side, height: side)
+        view.center = CGPoint(x: start.x - (emitter.x - 0.5) * side * (mirrored ? -1.0 : 1.0), y: start.y - (emitter.y - 0.5) * side)
         if mirrored {
-            node.transform = CATransform3DMakeScale(-1.0, 1.0, 1.0)
+            view.transform = CGAffineTransform(scaleX: -1.0, y: 1.0)
         }
-        container.addSubview(node.view)
-        node.completed = { [weak node] _ in
-            node?.view.removeFromSuperview()
-        }
-        node.visibility = true
-        return node.view
+        container.addSubview(view)
+        return view
     }
 }
 
