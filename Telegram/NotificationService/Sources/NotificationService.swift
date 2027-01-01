@@ -564,6 +564,7 @@ private struct NotificationContent: CustomStringConvertible {
     var isLockedMessage: String?
 
     var ggIsReaction = false // GHOST: a push about a reaction, see GGReactionNotification
+    var ggShowsReactionEmoji = false // GHOST: its text may get custom emoji (previews on, no secret media)
     
     init(isLockedMessage: String?) {
         self.isLockedMessage = isLockedMessage
@@ -745,6 +746,68 @@ private struct NotificationContent: CustomStringConvertible {
         }
 
         return ggUpdatedContent ?? content // GHOST: see ggUpdatedContent
+    }
+}
+
+// GHOST: the custom emoji a push about a reaction is about, and where its plain counterpart is in the push's text.
+// The reaction just stored by the poll is used if it is a fresh one; else the server is asked once. Nil: leave the text.
+private func ggReactionEmojiSignal(postbox: Postbox, network: Network, message: Message, body: String, canRequest: Bool) -> Signal<(range: Range<Int>, fileId: Int64)?, NoError> {
+    let quote = ggReactionQuoteRange(body: body, text: message.text)
+    let onlyFrom: PeerId? = message.id.peerId.namespace == Namespaces.Peer.CloudUser ? message.id.peerId : nil
+
+    func match(_ reactions: [MessageReaction.Reaction]) -> Signal<GGReactionMatch, NoError> {
+        let fileIds = reactions.compactMap { reaction -> Int64? in
+            if case let .custom(fileId) = reaction {
+                return fileId
+            }
+            return nil
+        }
+        return _internal_resolveInlineStickers(postbox: postbox, network: network, fileIds: Array(Set(fileIds)))
+        |> map { files -> GGReactionMatch in
+            var alts: [Int64: String] = [:]
+            for (fileId, file) in files {
+                for attribute in file.attributes {
+                    if case let .CustomEmoji(_, _, alt, _) = attribute {
+                        alts[fileId] = alt
+                    }
+                }
+            }
+            return ggReactionMatch(body: body, quote: quote, reactions: reactions, alts: alts)
+        }
+    }
+
+    func log(_ match: GGReactionMatch, _ source: String) {
+        let result: String
+        switch match {
+        case .custom:
+            result = "custom"
+        case .plain:
+            result = "plain"
+        case .unknown:
+            result = "unknown"
+        }
+        GGLog.info("notificationEmoji", "reaction: \(result), \(source), quote \(quote == nil ? "not found" : "found")")
+    }
+
+    let stored = message.attributes.compactMap { $0 as? ReactionsMessageAttribute }.first?.recentPeers ?? []
+    let newerThan = Int32(Date().timeIntervalSince1970) - ggReactionFreshness
+    return match(ggReactionCandidates(stored, onlyFrom: onlyFrom, newerThan: newerThan))
+    |> mapToSignal { storedMatch -> Signal<GGReactionMatch, NoError> in
+        log(storedMatch, "stored")
+        guard storedMatch == .unknown, canRequest else {
+            return .single(storedMatch)
+        }
+        return GGMessageReactionsRequest.recentPeers(postbox: postbox, network: network, messageId: message.id)
+        |> mapToSignal { recentPeers -> Signal<GGReactionMatch, NoError> in
+            return match(ggReactionCandidates(recentPeers ?? [], onlyFrom: onlyFrom, newerThan: nil))
+        }
+        |> beforeNext { log($0, "requested") }
+    }
+    |> map { match -> (range: Range<Int>, fileId: Int64)? in
+        if case let .custom(range, fileId) = match {
+            return (range, fileId)
+        }
+        return nil
     }
 }
 
@@ -1385,6 +1448,9 @@ private final class NotificationServiceHandler {
                             var content: NotificationContent = NotificationContent(isLockedMessage: isLockedMessage)
                             content.recipientAccountName = recipientAccountName
                             content.ggIsReaction = ggIsReactionPush(payload: payloadJson) // GHOST: see GGReactionNotification
+                            if content.ggIsReaction {
+                                GGLog.info("notificationEmoji", "reaction push keys: \(ggPayloadShape(payloadJson))")
+                            }
                             ggMarkNotificationContent(&content.userInfo, payload: payloadJson) // GHOST: pinned / mention flags for GGNotificationServiceHooks.content
                             if let alert = aps["alert"] as? [String: Any] {
                                 if let topicTitleValue = payloadJson["topic_title"] as? String {
@@ -2337,6 +2403,19 @@ private final class NotificationServiceHandler {
                                             if let message = storedMessage, content.body != nil, ggIsReactionPush(markedInPayload: content.ggIsReaction, message: message, accountPeerId: stateManager.accountPeerId) {
                                                 let showsPreviews = messagesForNotification(transaction: transaction, id: message.id, alwaysReturnMessage: true).displayContents
                                                 content.title = ggReactionNotificationTitle(serverTitle: content.title, chat: message.peers[message.id.peerId], showsPreviews: showsPreviews)
+                                                if enableInlineEmoji, showsPreviews, !message.containsSecretMedia, let body = content.body {
+                                                    content.ggShowsReactionEmoji = true
+                                                    // The message's custom emoji, in the server's quote of it
+                                                    if let entities = message.textEntitiesAttribute?.entities, let quote = ggReactionQuoteRange(body: body, text: message.text) {
+                                                        let emoji = entities.compactMap { entity -> (range: Range<Int>, fileId: Int64)? in
+                                                            if case let .CustomEmoji(_, fileId) = entity.type {
+                                                                return (entity.range, fileId)
+                                                            }
+                                                            return nil
+                                                        }
+                                                        content.customEmoji = ggReactionQuoteEmoji(body: body, quote: quote, emoji: emoji).map { NotificationContent.CustomEmoji(range: $0.range, fileId: $0.fileId) }
+                                                    }
+                                                }
                                             } else if let message = storedMessage, !message.containsSecretMedia, !message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
                                                 if enableInlineEmoji, let author = message.author {
                                                     let authorTitle = author.debugDisplayTitle
@@ -2379,6 +2458,23 @@ private final class NotificationServiceHandler {
                                             // GHOST: custom emoji diagnostics (no text, counts only)
                                             GGLog.info("notificationEmoji", "poll: message \(storedMessage == nil ? "not stored" : "stored"), inline emoji \(enableInlineEmoji ? "on" : "off"), \(content.customEmoji.count) entities")
                                             
+                                            return (content, storedMessage)
+                                        }
+                                    }
+                                    // GHOST: the reaction itself, when it is a custom emoji (GGReactionNotification)
+                                    |> mapToSignal { content, storedMessage -> Signal<(NotificationContent, Message?), NoError> in
+                                        guard content.ggShowsReactionEmoji, let body = content.body, let storedMessage else {
+                                            return .single((content, storedMessage))
+                                        }
+                                        let gaveUp = connectionGaveUp.with({ $0 })
+                                        return ggReactionEmojiSignal(postbox: stateManager.postbox, network: stateManager.network, message: storedMessage, body: body, canRequest: !gaveUp)
+                                        |> timeout(gaveUp ? 1.0 : min(5.0, remainingBudget()), queue: queue, alternate: .single(nil))
+                                        |> map { reaction -> (NotificationContent, Message?) in
+                                            var content = content
+                                            if let reaction {
+                                                // First: the number of emoji fetched is limited
+                                                content.customEmoji.insert(NotificationContent.CustomEmoji(range: reaction.range, fileId: reaction.fileId), at: 0)
+                                            }
                                             return (content, storedMessage)
                                         }
                                     }
