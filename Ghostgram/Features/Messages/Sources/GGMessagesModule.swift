@@ -28,6 +28,7 @@ public enum GGMessagesModule {
         GGAutoQuote.register()
         GGOutgoingLanguageMenu.register()
         GGChatsHandlers.register()
+        GGRecentChats.register()
         GGPinnedChats.register()
         GGLocalCreatorMode.register()
 
