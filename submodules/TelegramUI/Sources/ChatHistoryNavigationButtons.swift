@@ -5,6 +5,7 @@ import Display
 import AsyncDisplayKit
 import TelegramPresentationData
 import WallpaperBackgroundNode
+import GGCore // GHOST: the read button's label
 
 final class ChatHistoryNavigationButtons: ASDisplayNode {
     struct ButtonState: Equatable {
@@ -36,6 +37,15 @@ final class ChatHistoryNavigationButtons: ASDisplayNode {
     let mentionsButton: ChatHistoryNavigationButtonNode
     let downButton: ChatHistoryNavigationButtonNode
     let upButton: ChatHistoryNavigationButtonNode
+    // GHOST: the read button of a chat whose reads are held, on top of the column (GGReadButton).
+    let ggReadButton: ChatHistoryNavigationButtonNode
+    var ggShowsReadButton: Bool = false {
+        didSet {
+            if oldValue != self.ggShowsReadButton {
+                let _ = self.updateLayout(transition: .animated(duration: 0.3, curve: .spring))
+            }
+        }
+    }
     
     var downPressed: (() -> Void)? {
         didSet {
@@ -145,7 +155,15 @@ final class ChatHistoryNavigationButtons: ASDisplayNode {
         self.upButton.alpha = 0.0
         self.upButton.isHidden = true
         
+        // GHOST: the read button, hidden until the unread bar leaves the screen.
+        self.ggReadButton = ChatHistoryNavigationButtonNode(theme: theme, preferClearGlass: preferClearGlass, backgroundNode: backgroundNode, type: .ggRead)
+        self.ggReadButton.alpha = 0.0
+        self.ggReadButton.isHidden = true
+        
         super.init()
+        
+        self.addSubnode(self.ggReadButton) // GHOST: below the other buttons, which it appears past.
+        self.ggReadButton.isGestureEnabled = false // GHOST: no menu on a long press.
         
         self.addSubnode(self.reactionsButton)
         self.addSubnode(self.pollVotesButton)
@@ -187,6 +205,7 @@ final class ChatHistoryNavigationButtons: ASDisplayNode {
         self.mentionsButton.updateTheme(theme: theme, preferClearGlass: preferClearGlass, backgroundNode: backgroundNode)
         self.downButton.updateTheme(theme: theme, preferClearGlass: preferClearGlass, backgroundNode: backgroundNode)
         self.upButton.updateTheme(theme: theme, preferClearGlass: preferClearGlass, backgroundNode: backgroundNode)
+        self.ggReadButton.updateTheme(theme: theme, preferClearGlass: preferClearGlass, backgroundNode: backgroundNode) // GHOST: follow the theme.
         
         if stringsUpdated {
             self.updateAccessibility()
@@ -207,6 +226,7 @@ final class ChatHistoryNavigationButtons: ASDisplayNode {
         self.mentionsButton.accessibilityValue = self.mentionsButton.badge.isEmpty ? nil : self.mentionsButton.badge
         self.reactionsButton.accessibilityLabel = self.strings.VoiceOver_Chat_NextReaction
         self.reactionsButton.accessibilityValue = self.reactionsButton.badge.isEmpty ? nil : self.reactionsButton.badge
+        self.ggReadButton.accessibilityLabel = GGStrings.GhostMode.Action.read // GHOST: name the read button.
         self.pollVotesButton.accessibilityLabel = self.strings.VoiceOver_Chat_NextPollVote
         self.pollVotesButton.accessibilityValue = self.pollVotesButton.badge.isEmpty ? nil : self.pollVotesButton.badge
     }
@@ -346,6 +366,9 @@ final class ChatHistoryNavigationButtons: ASDisplayNode {
             transition.updatePosition(node: self.reactionsButton, position: CGRect(origin: CGPoint(x: 0.0, y: mentionsOffset + reactionsOffset), size: buttonSize).center)
             transition.updatePosition(node: self.pollVotesButton, position: CGRect(origin: CGPoint(x: 0.0, y: mentionsOffset + reactionsOffset + pollVotesOffset), size: buttonSize).center)
         }
+        
+        // GHOST: place the read button past the last visible button.
+        self.ggLayoutReadButton(offset: mentionsOffset + reactionsOffset + pollVotesOffset + (self.pollVotesCount != 0 ? buttonSize.height + 12.0 : 0.0), buttonSize: buttonSize, completeSize: completeSize, isChatRotated: self.isChatRotated, transition: transition)
         
         if let (rect, containerSize) = self.absoluteRect {
             self.update(rect: rect, within: containerSize, transition: transition)

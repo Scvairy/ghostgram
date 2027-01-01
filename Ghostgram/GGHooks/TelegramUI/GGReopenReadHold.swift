@@ -134,12 +134,14 @@ final class GGHeldUnreadEdge {
         didSet {
             if self.held { self.hasHeld = true }
             if !self.current.hasUnread { self.firstUnread = nil }
+            if self.current != oldValue { self.updateReadButton() }
         }
     }
     private var firstUnread: MessageIndex?
     fileprivate var lastVersion: Int?
     private weak var chat: ChatControllerImpl?
     private var hasHeld = false
+    private let readButton = GGReadButtonVisibility()
     private var held: Bool { self.current != .normal }
 
     func bind(_ chat: ChatControllerImpl?) {
@@ -206,6 +208,30 @@ final class GGHeldUnreadEdge {
                   chat.chatDisplayNode.historyNode.ggHeldUnreadEdge === self else { return }
             chat.chatDisplayNode.historyNode.readVisibleMessagesBeforeLeaving()
             GGReopenReadHold.release(chat)
+        })
+    }
+
+    /// Whether reading up to `index` would read anything new.
+    private func isUnread(_ index: MessageIndex) -> Bool {
+        if case let .peer(peerId, counters) = self.current, index.id.peerId == peerId, index.id.namespace == Namespaces.Message.Cloud || index.id.namespace == Namespaces.Message.SecretIncoming {
+            return !counters.isIncomingMessageIndexRead(index)
+        }
+        if let firstUnread = self.firstUnread {
+            return index >= firstUnread
+        }
+        return true
+    }
+
+    /// GHOST hook target: ChatHistoryListNodeImpl, whenever the list reports its content offset. Main thread.
+    func updateReadButton() {
+        guard let chat = self.chat, chat.isNodeLoaded, chat.chatDisplayNode.historyNode.ggHeldUnreadEdge === self, case .standard(.default) = chat.mode else {
+            self.readButton.cancel()
+            return
+        }
+        let showsUnread = chat.chatDisplayNode.historyNode.ggVisibleReadIndex.map({ self.isUnread($0) }) ?? false
+        self.readButton.update(chat: chat, hasHeldUnread: self.current.hasUnread && showsUnread, perform: { [weak chat] in
+            guard let chat, chat.isNodeLoaded else { return }
+            chat.chatDisplayNode.historyNode.ggHeldUnreadEdge.action?.perform()
         })
     }
 }

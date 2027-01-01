@@ -17,6 +17,7 @@ enum ChatHistoryNavigationButtonType {
     case mentions
     case reactions
     case pollVotes
+    case ggRead // GHOST: reads a chat whose reads are held (GGReadButton)
 }
 
 class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
@@ -73,6 +74,8 @@ class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
             self.imageView.image = PresentationResourcesChat.chatHistoryReactionsButtonImage(theme)
         case .pollVotes:
             self.imageView.image = PresentationResourcesChat.chatHistoryPollVotesButtonImage(theme)
+        case .ggRead: // GHOST: the read button's icon
+            self.imageView.image = ChatHistoryNavigationButtonNode.ggReadImage()
         }
         
         self.badgeBackgroundView = GlassBackgroundView()
@@ -144,6 +147,8 @@ class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
                 self.imageView.image = PresentationResourcesChat.chatHistoryReactionsButtonImage(theme)
             case .pollVotes:
                 self.imageView.image = PresentationResourcesChat.chatHistoryPollVotesButtonImage(theme)
+            case .ggRead: // GHOST: a template image, tinted above
+                break
             }
             
             self.badgeBackgroundView.update(size: self.badgeBackgroundView.bounds.size, cornerRadius: self.badgeBackgroundView.bounds.height * 0.5, isDark: theme.overallDarkAppearance, tintColor: .init(kind: .custom(style: .default, color: theme.chat.inputPanel.actionControlFillColor)), transition: .immediate)

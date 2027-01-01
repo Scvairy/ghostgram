@@ -1422,6 +1422,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         self.listView.visibleContentOffsetChanged = { [weak self] offset, _ in
             if let strongSelf = self {
                 strongSelf.contentPositionChanged(offset)
+                strongSelf.ggHeldUnreadEdge.updateReadButton() // GHOST: the unread bar may have left or entered the screen.
                 strongSelf.updateBubblelessSelectionVisibleTops()
                 
                 if strongSelf.tag == nil {
@@ -1714,6 +1715,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
     }
     
     private let fixedCombinedReadStates = Atomic<MessageHistoryViewReadState?>(value: nil)
+    private(set) var ggVisibleReadIndex: MessageIndex? // GHOST: the newest message on screen, as reads count it
     let ggHeldUnreadEdge = GGHeldUnreadEdge() // GHOST: the read edge of a chat whose reads are held (GGReopenReadHold)
     private let currentViewVersion = Atomic<Int?>(value: nil)
     private let previousView = Atomic<(ChatHistoryView, Int, Set<MessageId>?, Int)?>(value: nil)
@@ -4482,6 +4484,9 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
     
     private func updateMaxVisibleReadIncomingMessageIndex(_ index: MessageIndex) {
         self.maxVisibleIncomingMessageIndex.set(index)
+        // GHOST: the read button shows once unread messages come on screen.
+        self.ggVisibleReadIndex = index
+        self.ggHeldUnreadEdge.updateReadButton()
     }
     
     private func enqueueHistoryViewTransition(_ transition: ChatHistoryListViewTransition) {
