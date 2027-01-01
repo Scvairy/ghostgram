@@ -584,6 +584,8 @@ enum GGAppearanceMenu {
             ("appearance.profile.hideShareButton", { GGStrings.Appearance.Profile.hideShareButton }, nil, GGAppearanceSettings.profileHideShareButton),
             ("appearance.profile.hideStarRating", { GGStrings.Appearance.Profile.hideStarRating }, nil, GGAppearanceSettings.profileHideStarRating)
         ]
+        // Between «Показывать дату регистрации» (350, GGRegDate) and «Скрывать описание» (400).
+        GGMenuRegistry.register(GGMenuRow(id: "appearance.profile.showOriginalName", section: GGAppearanceMenu.profileInfo, order: 370, title: { GGStrings.Appearance.Profile.showOriginalName }, subtitle: { GGStrings.Appearance.Profile.showOriginalNameInfo }, kind: .toggle(.global(GGAppearanceSettings.profileShowOriginalName))))
         var order = 100
         for (id, title, subtitle, setting) in rows {
             GGMenuRegistry.register(GGMenuRow(id: id, section: GGAppearanceMenu.profileInfo, order: order, title: title, subtitle: subtitle, kind: .toggle(.global(setting))))

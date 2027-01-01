@@ -16,6 +16,7 @@ import GGAppearanceSettings
 /// Profile appearance (profile_ui_toggles, SG-C1/C2/C4):
 /// - ID, data center, dates of creation / joining and «mutual contact» as info rows — all from the
 ///   peer record on the device, no network, texts from Ghostgram's own strings;
+/// - the name a contact gave themselves (GGOriginalNames, asks Telegram);
 /// - the own animated header background (gif_wallpapers);
 /// - no star-rating («level») badge (`GGPeerInfoHooks.hidesItem(.starRating)`, GGAppearancePendingPoints:
 ///   the header then keeps no room for it).
@@ -36,13 +37,20 @@ enum GGProfileDecor {
         let showId = GGAppearanceSettings.profileShowId.value
         let showDataCenter = GGAppearanceSettings.profileShowDataCenter.value
         let showDates = GGAppearanceSettings.profileShowDates.value
-        if !showId && !showDataCenter && !showDates {
+        let showOriginalName = GGAppearanceSettings.profileShowOriginalName.value
+        if !showId && !showDataCenter && !showDates && !showOriginalName {
             return []
         }
         let context = info.context
         let peer = info.peer
         let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
         var result: [GGPeerInfoRow] = []
+
+        if showOriginalName, let name = GGOriginalNames.shared.name(info) {
+            result.append(GGPeerInfoRow(id: "appearance.profile.originalName", label: GGStrings.Appearance.Profile.originalNameLabel, text: name, longTapAction: { [weak controller = info.controller] in
+                GGProfileDecor.copy(name, context: context, controller: controller)
+            }))
+        }
 
         if showId {
             let idText = GGProfileDecor.idText(peer)

@@ -1404,7 +1404,7 @@ public enum GGStrings {
                 return GGLocalization.shared.format("appearance.profile.dataCenterValue", [("number", number)])
             }
 
-            /// ID, data center and dates come from data on the device, with no network requests.
+            /// ID, data center and dates come from data on the device, with no network requests. The original name is asked from Telegram.
             public static var footer: Swift.String {
                 return GGLocalization.shared.string("appearance.profile.footer")
             }
@@ -1459,6 +1459,11 @@ public enum GGStrings {
                 return GGLocalization.shared.string("appearance.profile.mutualContactValue")
             }
 
+            /// Original name
+            public static var originalNameLabel: Swift.String {
+                return GGLocalization.shared.string("appearance.profile.originalNameLabel")
+            }
+
             /// Show data center
             public static var showDataCenter: Swift.String {
                 return GGLocalization.shared.string("appearance.profile.showDataCenter")
@@ -1482,6 +1487,16 @@ public enum GGStrings {
             /// Show ID
             public static var showId: Swift.String {
                 return GGLocalization.shared.string("appearance.profile.showId")
+            }
+
+            /// Show original name
+            public static var showOriginalName: Swift.String {
+                return GGLocalization.shared.string("appearance.profile.showOriginalName")
+            }
+
+            /// The name a contact chose, when you saved them under another one. Asks Telegram
+            public static var showOriginalNameInfo: Swift.String {
+                return GGLocalization.shared.string("appearance.profile.showOriginalNameInfo")
             }
         }
 

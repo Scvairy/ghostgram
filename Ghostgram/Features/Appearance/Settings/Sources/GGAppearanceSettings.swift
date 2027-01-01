@@ -152,6 +152,8 @@ public enum GGAppearanceSettings {
     /// On by default: Swiftgram's `showCreationDate` is on, and its «mutual contact» and «joined» rows
     /// have no switch at all (W6-SGD).
     public static let profileShowDates = GGSetting<Bool>("appearance.profile.showDates", default: true)
+    /// The name a contact gave themselves (owner's request 2026-12-30).
+    public static let profileShowOriginalName = GGSetting<Bool>("appearance.profile.showOriginalName", default: true)
     public static let profileHideDescription = GGSetting<Bool>("appearance.profile.hideDescription", default: false)
     public static let profileHideShareButton = GGSetting<Bool>("appearance.profile.hideShareButton", default: false)
     public static let profileHideStarRating = GGSetting<Bool>("appearance.profile.hideStarRating", default: false)
@@ -226,6 +228,7 @@ public enum GGAppearanceSettings {
         let _ = GGAppearanceSettings.profileShowId
         let _ = GGAppearanceSettings.profileShowDataCenter
         let _ = GGAppearanceSettings.profileShowDates
+        let _ = GGAppearanceSettings.profileShowOriginalName
         let _ = GGAppearanceSettings.profileHideDescription
         let _ = GGAppearanceSettings.profileHideShareButton
         let _ = GGAppearanceSettings.profileHideStarRating

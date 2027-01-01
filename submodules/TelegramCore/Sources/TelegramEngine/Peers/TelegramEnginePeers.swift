@@ -1632,6 +1632,11 @@ public extension TelegramEngine {
             return _internal_forumChannelTopicNotificationExceptions(account: self.account, id: id)
         }
         
+        /// GHOST: the name a contact gave themselves (OriginalContactName.swift).
+        public func originalContactName(id: EnginePeer.Id) -> Signal<String?, NoError> {
+            return _internal_originalContactName(account: self.account, id: id)
+        }
+
         public func importContactToken(token: String) -> Signal<EnginePeer?, NoError> {
             return _internal_importContactToken(account: self.account, token: token)
         }
