@@ -14,5 +14,11 @@ func notificationMediaAttachment(payloadMedia: EngineRawMedia?, message: EngineR
     if message.hidesMediaInNotifications {
         return nil
     }
+    // GHOST: the stored round video knows where its cameras are in the frame when the payload's does not
+    if let payloadFile = payloadMedia as? TelegramMediaFile, payloadFile.isInstantVideo, ggDualRoundVideoStartRect(of: payloadFile) == nil {
+        for case let file as TelegramMediaFile in message.media where file.fileId == payloadFile.fileId && !file.previewRepresentations.isEmpty && ggDualRoundVideoStartRect(of: file) != nil {
+            return file
+        }
+    }
     return payloadMedia ?? message.media.first
 }

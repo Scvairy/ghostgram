@@ -2162,7 +2162,9 @@ private final class NotificationServiceHandler {
                                                             stateManager.postbox.mediaBox.storeResourceData(resource.id, data: mediaData, synchronous: true)
                                                         }
                                                         if let storedPath = stateManager.postbox.mediaBox.completedResourcePath(resource, pathExtension: "jpg") {
-                                                            if let attachment = try? UNNotificationAttachment(identifier: "image", url: URL(fileURLWithPath: storedPath), options: nil) {
+                                                            // GHOST: a dual round video's thumbnail is its whole frame, both cameras on white
+                                                            let attachmentPath = ggDualRoundVideoThumbnail(file: file, path: storedPath) ?? storedPath
+                                                            if let attachment = try? UNNotificationAttachment(identifier: "image", url: URL(fileURLWithPath: attachmentPath), options: nil) {
                                                                 content.attachments.append(attachment)
                                                             }
                                                         }
